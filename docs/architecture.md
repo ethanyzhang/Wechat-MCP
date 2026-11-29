@@ -1,10 +1,11 @@
 # Architecture
 
-`wechat-bridge` is a local, read-only, one-directional pipeline from WeChat's
-encrypted local databases to a stdio MCP server. Every query reads those
-databases at call time; the bridge keeps no copy of the history. This page
-describes the code as implemented; update it in the same change as any
-structural code change.
+`wechat-bridge` is a local query engine for WeChat's encrypted databases, with
+one-shot JSON CLI commands and a stdio MCP server as equivalent frontends. Every
+query reads those databases at call time; the bridge keeps no copy of the
+history. The query pipeline is read-only; explicit text sending is a separate
+path. This page describes the code as implemented; update it in the same change
+as any structural code change.
 
 ```mermaid
 flowchart LR
@@ -15,10 +16,14 @@ flowchart LR
     F[(WeChat media files)] --> T[attachments/<br/>mapping · resolver · images]
     A --> T
     T --> I
-    I --> M[mcp/<br/>service · server]
-    T --> M
+    I --> V[mcp/service<br/>shared application service]
+    T --> V
+    V --> M[mcp/server]
     M --> C[MCP client over stdio]
-    M -.serve --enable-send.-> W[send/<br/>optional send_message]
+    V --> L[cli.py<br/>one-shot JSON commands]
+    L --> O[Terminal or script]
+    M -.serve --enable-send.-> W[send/<br/>explicit text sending]
+    L -.send-message.-> W
     A --> P[proof.py<br/>acceptance gate]
     T --> P
 ```
@@ -34,11 +39,11 @@ invariant; read it before editing the module.
 | `adapters/` | Interpret source rows for the supported builds only (`SUPPORTED_VERSIONS` in `adapters/wechat_4_1.py`: 270102 and 270135 of WeChat 4.1.15, 270390 of 4.2.0, 270601 and 270604 of 4.2.1). Bounded schema observation and identifier whitelisting; decode messages, replies, protobuf wire data; derive stable opaque IDs from a private persisted identity secret. Owns every SQL statement against WeChat, including keyset reads of message tables without decoding (`message_keys`, `local_ids`) and the optional `sns/sns.db` and `message/message_fts.db`, each bound only when its key is verified and its schema matches. Unmapped/malformed records keep their source identity and are reported, never dropped. | `wechat_4_1`, `schema`, `messages`, `replies`, `moments`, `identity`, `wire`, `models` |
 | `search/` | The live query layer. Each call opens a fresh adapter, merges per-table keysets in one total order, and decodes only the rows its page needs. In-memory caches, keyed by the stat signature of the databases they come from, map opaque IDs back to source rows. Search reads the content tables of WeChat's own text index and matches NFKC/casefolded literal substrings in Python. Authenticated opaque cursors are bound to method, filters and limit. Writes nothing to disk. | `repository`, `cursor`, `tokenize` |
 | `attachments/` | Exact resource/hardlink joins on tested layouts; no-follow descriptor reads pinned beneath the account's media roots with size/digest/streaming SHA-256 checks; static image decoding; Media key material is separate from database keys. | `mapping`, `resolver`, `images`, `models` |
-| `mcp/` | `service` produces verified bounded bytes and safe status independently of protocol; `server` exposes thirteen typed read-only tools over stdio (stdout is protocol only). See [mcp.md](mcp.md). | `service`, `server` |
-| `send/` | Optional text-only `send_message`, imported only by `serve --enable-send`. Drives the open WeChat app through a compiled Accessibility helper, with a send log and throttle outside the state directory. See [mcp.md](mcp.md#sending-optional-off-by-default). | `tool`, `sender`, `driver`, `macos`, `log` |
+| `mcp/` | `service` is the protocol-independent application service shared by both frontends; `server` exposes thirteen typed read-only tools over stdio (stdout is protocol only). See [mcp.md](mcp.md). | `service`, `server` |
+| `send/` | Explicit text-only sending, registered as MCP `send_message` only by `serve --enable-send` and always available as CLI `send-message`. Drives the open WeChat app through a compiled Accessibility helper, with a send log and throttle outside the state directory. See [mcp.md](mcp.md#sending-explicit-mcp-is-opt-in). | `tool`, `sender`, `driver`, `macos`, `log` |
 | `setup/` | One-time key capture, never called by retrieval. Expiring plan → ad-hoc-signed *copy* of WeChat under Apple LLDB → page-authenticated, natively verified keys → idempotent recovery. See [setup.md](setup.md). | `prepare`, `capture`, `lldb_capture`, `recovery`, `lock`, `system` |
 | `proof.py` | Source-acceptance gate: private selection of samples with explicit expected values; redacted public report. | none |
-| `cli.py` | `wechat-bridge` entry point; lazy-imports each subsystem per command. | none |
+| `cli.py` | `wechat-bridge` entry point; exposes every read operation as a one-shot JSON command through the shared service, plus explicit `send-message`; lazy-imports each subsystem per command. | none |
 
 Shared foundation modules live in the `core/` package and import nothing above
 it. The top-level modules `cli.py` and `proof.py` sit above the layers they
@@ -96,7 +101,7 @@ Private state lives outside the repository, by default in
 | `image-material.json` | Optional explicit image-key candidates; when absent, material is derived from known app-data locations |
 | `setup/<plan-id>/`, `setup/active.json` | Setup plans, journals, capture diagnostics; the plan that owns setup now |
 | `proofs/<uuid>.json` | Private proof evidence |
-| `wechat-ui-<hash>` | Compiled send helper, built only with `serve --enable-send`; one per helper source version, safe to delete |
+| `wechat-ui-<hash>` | Compiled send helper, built on the first CLI or MCP send; one per helper source version, safe to delete |
 | `.lock`, `.setup.lock` | `flock` files, described under [Locks](#locks) |
 
 Earlier versions also wrote `archive.sqlite3` (with `-wal` and `-shm`),
@@ -148,8 +153,8 @@ holder leaves no stale lock.
   salt on a row flagged replaced, `verify-keys` restores the verified key's ID
   once that key opens the file, unless another row owns that ID. That run still
   reports `replaced` (exit 2); the next run reports `verified`.
-- **Live queries:** every MCP tool and the CLI `search` open a fresh adapter
-  (`open_adapter`: discovery, key check, schema check) per call, so new shards,
+- **Live queries:** every MCP tool and every CLI read command open a fresh
+  adapter (`open_adapter`: discovery, key check, schema check) per call, so new shards,
   new message tables and replaced databases are seen at once. Messages have one
   total order, `(sort, database_id, table, local_id)`, where `sort` is the
   creation time in seconds or a sentinel below every valid time; per-table
@@ -201,4 +206,5 @@ holder leaves no stale lock.
 provides the writable SQLCipher fixture engine (`encrypted.py`, never imported
 by production), hand-authored schemas, sample builders, image generators, a
 complete synthetic proof and a controlled setup backend. Native tests need the
-SQLCipher library above; the suite has no skipped tests.
+SQLCipher library above. LLDB lifecycle integration tests are skipped unless
+`WECHAT_BRIDGE_LLDB_TESTS=1` is set, because they need debugger authorization.

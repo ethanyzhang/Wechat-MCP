@@ -297,10 +297,10 @@ An unrecovered plan blocks new plans (`setup_recovery_required`). The
    with exit code 2 names the problem; see
    [troubleshooting.md](troubleshooting.md).
 
-2. Register the MCP server with your client. Use the exact commands in
-   [mcp.md](mcp.md#launching).
+2. If you use MCP, register the server with your client using the exact commands
+   in [mcp.md](mcp.md#launching). CLI-only users can skip this step.
 
-3. Start a new client session so it loads the tool, then call the
+3. For MCP, start a new client session so it loads the tool, then call the
    `wechat_bridge` `status` tool and check that it reports
    `"ready_for_local_queries": true`.
    Do not report the connection as working until that call succeeds.

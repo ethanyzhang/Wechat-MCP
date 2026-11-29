@@ -15,8 +15,8 @@ to follow [Semantic Versioning](https://semver.org/) once it reaches 1.0.
 - The adapter accepts WeChat 4.2.1 build 270604 beside 270601. Setup, required keys, schemas and a search smoke test
   passed on this build on 29 November 2026 (docs/compatibility.md).
 - The MCP server reports its package version instead of a hard-coded one.
-- Every MCP tool and the CLI `search` now read WeChat's encrypted databases at call time through the read-only source reader
-  and the adapter. The private archive (`archive.sqlite3`), its generations, importer, watcher and the bridge's own search index
+- Every MCP tool and every CLI query command now read WeChat's encrypted databases at call time through the read-only source
+  reader and the adapter. The private archive (`archive.sqlite3`), its generations, importer, watcher and the bridge's own search index
   are removed, so results no longer lag the source by a refresh. Each call opens a fresh adapter; in-memory caches, keyed by the
   stat signature of the databases they come from, map opaque IDs back to source rows. Opaque IDs are unchanged.
 - Every list result is `{source: "live", observed_at, items, next_cursor}`; message results also carry `local_history_status`
@@ -42,8 +42,10 @@ to follow [Semantic Versioning](https://semver.org/) once it reaches 1.0.
   whitelist. They fail with `moments_unavailable` when `sns.db` is absent, unkeyed, unsupported or unreadable, and `status`
   reports why in `moments_status`.
 - Error code `text_index_unavailable`: WeChat's text index cannot be read, so search is unavailable; other tools still work.
+- Every read tool also has a one-shot CLI command that prints the same JSON. CLI `send-message` provides explicit text sending
+  with the shared sender guards; no MCP client is required.
 - `serve --enable-send` registers `send_message`, a text-only send through the open WeChat app (Accessibility, no keystrokes,
-  per-call approval, attempt log, throttle). Off by default; see docs/mcp.md, Sending.
+  per-call approval, attempt log, throttle). Off by default in MCP; see docs/mcp.md, Sending.
 - `list_conversations` returns `unread_count` and `last_timestamp`, and takes
   `unread_only` and `sort=recent` (newest activity first). A session table without
   the columns reports `session_unread_unavailable` instead of a silent null.

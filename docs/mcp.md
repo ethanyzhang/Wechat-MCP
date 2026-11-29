@@ -1,8 +1,10 @@
-# MCP server reference
+# MCP server and CLI reference
 
-`wechat-bridge serve` runs a stdio MCP server built on the pinned official
-Python SDK (`mcp==2.3.0`). Stdout carries protocol only; diagnostics go to
-stderr. There is no network listener. Source: `src/wechat_bridge/mcp/`.
+The CLI and MCP server are two frontends for the same local query service. The
+CLI needs no MCP client. `wechat-bridge serve` runs a stdio MCP server built on
+the pinned official Python SDK (`mcp==2.3.0`). Stdout carries protocol only;
+diagnostics go to stderr. There is no network listener. Source:
+`src/wechat_bridge/mcp/` and `src/wechat_bridge/cli.py`.
 
 ## Launching
 
@@ -187,9 +189,12 @@ messages. Messages are ordered by creation time, then database, table and row.
 Cursors from
 versions that used archive generations return `invalid_cursor`.
 
-## Sending (optional, off by default)
+## Sending (explicit; MCP is opt-in)
 
-`wechat-bridge serve --enable-send` adds one tool, `send_message(conversation_id, recipient_name, text)`. Without
+CLI `send-message` is always registered and uses the same sender, guards, log
+and limits described below; the caller is responsible for approving each send.
+MCP sending is separately gated: `wechat-bridge serve --enable-send` adds one
+tool, `send_message(conversation_id, recipient_name, text)`. Without
 the flag the tool does not exist, the send code is never imported and `status.read_only` stays true. With it,
 `status.read_only` is false, `send_message` is annotated non-read-only, destructive and open-world, and every other
 tool keeps its read-only annotation.

@@ -23,6 +23,10 @@ bytes come from WeChat's media folders on request. See
 **Build.** WeChat's `CFBundleVersion` number, such as 270102. The adapter
 accepts only listed builds. See [compatibility.md](compatibility.md).
 
+**CLI.** The `wechat-bridge` command-line interface. Every read tool has an
+equivalent one-shot command that prints JSON and exits; no MCP client or AI
+model is needed. See [mcp.md](mcp.md#command-line).
+
 **Coverage.** What the `status` tool reports about the source: message table
 count, message tables no conversation maps to, conversations without local
 messages, database count, and flags such as `complete_phone_history: false`.
@@ -52,8 +56,9 @@ shows. It needs a full-resolution original image and independently confirmed
 samples, and it is blocked. Results are best effort until it passes. See
 `prove` in [architecture.md](architecture.md#key-contracts).
 
-**MCP.** Model Context Protocol. The bridge serves thirteen read-only tools to a
-client over stdio. See [mcp.md](mcp.md).
+**MCP.** Model Context Protocol. An optional frontend through which the bridge
+serves thirteen read-only tools to a client over stdio. The same read operations
+are available directly through the CLI. See [mcp.md](mcp.md).
 
 **Opaque ID.** An identifier of the form `<kind>_<64 hex>`, derived by keyed
 HMAC-SHA256. It stays stable while the identity secret and the source

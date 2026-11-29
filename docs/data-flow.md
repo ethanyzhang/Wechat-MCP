@@ -1,9 +1,9 @@
 # Data flow
 
-This page follows one message from WeChat's encrypted database on disk to a
-tool response in your assistant. Each step names the owning package, the bound
-that limits it, and what it reads or writes. For package rules and dependency
-direction, see [architecture.md](architecture.md).
+This page follows one message from WeChat's encrypted database on disk to a CLI
+JSON result or an MCP tool response. Each step names the owning package, the
+bound that limits it, and what it reads or writes. For package rules and
+dependency direction, see [architecture.md](architecture.md).
 
 ## Overview
 
@@ -30,7 +30,8 @@ direction, see [architecture.md](architecture.md).
     one fresh adapter per call; decodes only the rows of the page
         |
         v
- 6. respond (mcp/service, mcp/server)  ---> stdio ---> MCP client
+ 6. respond (mcp/service)  ---> mcp/server ---> stdio ---> MCP client
+        |                  ---> cli.py     ---> JSON  ---> terminal/script
         ^
         | attachment bytes: attachments/ reads media files, no-follow, pinned
         | beneath the account's media roots
@@ -38,10 +39,10 @@ direction, see [architecture.md](architecture.md).
 ```
 
 Steps 1 and 2 first run as explicit commands (`discover`, `verify-keys`).
-After that, every MCP tool call and every CLI `search` runs steps 1 to 6: the
-adapter it opens rediscovers the databases and checks the saved keys (without
-changing `keys.json`) before it reads. There is no import step and no private
-copy of the history.
+After that, every MCP tool call and every CLI read command runs steps 1 to 6:
+the adapter it opens rediscovers the databases and checks the saved keys
+(without changing `keys.json`) before it reads. There is no import step and no
+private copy of the history.
 
 ## Step by step
 
@@ -117,14 +118,17 @@ copy of the history.
 - **Bounds:** query of at most 256 characters, 50 records by default and 200 at
   most, 100 combined context neighbors, 8 MiB per result page
   (`content_too_large`), plus the reader bounds of step 3 for every statement.
-- **Writes:** nothing. The caches live only in the `serve` process.
+- **Writes:** nothing. The caches live only in memory for the duration of the
+  `serve` or CLI process.
 
-### 6. MCP response
+### 6. CLI or MCP response
 
-- **Owner:** `mcp/service.py` (bytes and status, independent of protocol) and
-  `mcp/server.py` (thirteen typed read-only tools over stdio).
+- **Owner:** `mcp/service.py` (the shared protocol-independent service),
+  `cli.py` (one-shot JSON commands) and `mcp/server.py` (thirteen typed
+  read-only tools over stdio).
 - **Does:** validates arguments, calls the repository, resolves attachments on
-  demand, and encodes one compact JSON reply. Stdout carries protocol only.
+  demand, and encodes one compact JSON reply. The CLI prints that JSON to
+  stdout and exits; in `serve`, stdout carries MCP protocol only.
 - **Attachments:** `attachments/resolver` opens the media file with a
   no-follow descriptor pinned beneath the account's media roots and checks
   size and SHA-256. Supported images are decoded. A thumbnail
@@ -142,10 +146,13 @@ copy of the history.
 | WeChat media | Read through no-follow descriptors; never modified | `attachments/resolver.py` |
 | Private state | Owner-only, symlink-rejecting, atomic writes | `core/config.py` |
 | Query time | Source reads through the read-only reader only; no disk writes beyond an `inventory.json` update for a new or changed incarnation | `search/repository.py`, `source/discovery.py` |
+| CLI query surface | Thirteen read operations; JSON output; no arbitrary SQL or shell. Explicit `get-attachment --output` writes a new output file, and `send-message` sends text | `cli.py`, `mcp/service.py` |
 | MCP surface | Thirteen read-only tools; no SQL, shell or arbitrary path; `send_message` exists only with `serve --enable-send` | `mcp/server.py` tool set |
 
-Setup is the one exception to "never touches WeChat". It launches a signed
-copy of the app under LLDB, once. See [setup.md](setup.md).
+The query path never writes WeChat content. Setup and explicit text sending are
+separate operations: setup launches a signed copy under LLDB once, and sending
+drives the open app through Accessibility. See [setup.md](setup.md) and
+[mcp.md](mcp.md#sending-explicit-mcp-is-opt-in).
 
 ## Related
 

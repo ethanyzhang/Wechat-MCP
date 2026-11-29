@@ -39,9 +39,9 @@ In scope:
   act on the account
 - Leaks of keys, the identity secret, message content, identifiers or private
   paths into logs, errors, diagnostics, tracked files or the wheel
-- Escapes from the MCP surface: arbitrary SQL, shell, path or network access,
-  path traversal or symlink following in media resolution, bypass of size, count
-  or time bounds, or cursor forgery
+- Escapes from the CLI or MCP surface: arbitrary SQL, shell, path or network
+  access, path traversal or symlink following in media resolution, bypass of
+  size, count or time bounds, or cursor forgery
 - State-directory permission, atomicity or symlink-handling flaws
 - Setup-lifecycle flaws that could terminate the wrong process, leave the
   installed app modified or unsigned, or leave a debugger attached
@@ -78,12 +78,16 @@ Trust boundaries and assumptions:
   media files come from other people. Parsers are bounded, pinned to the
   tested build's schema, and fail closed. The bridge never executes or
   interprets message text as instructions.
+- **The CLI caller is the local user.** Read commands use the same bounded
+  service as MCP and print JSON once, then exit. `send-message` is always
+  registered and is an explicit write action; `get-attachment --output` writes
+  only to the caller's explicit new output path.
 - **The MCP client is semi-trusted.** The server exposes thirteen typed read-only
   tools over stdio, with annotated read-only semantics, bounded replies and
   opaque authenticated cursors. It has no SQL, shell, network-listener or
   arbitrary-path capability. Only when started with `serve --enable-send` does
   it add one non-read-only `send_message` tool (see
-  [docs/mcp.md](../docs/mcp.md#sending-optional-off-by-default)). The client and its model see whatever the client
+  [docs/mcp.md](../docs/mcp.md#sending-explicit-mcp-is-opt-in)). The client and its model see whatever the client
   retrieves.
 - **Setup is a privileged, explicit step.** Key capture runs an ad-hoc-signed
   copy of the app under LLDB. It never re-signs the installed bundle, needs no
@@ -133,8 +137,8 @@ tracks the open hardening items.
 - Register the MCP server with clients and models you trust with your
   messages, and review what a client does with retrieved content.
 - Review diagnostic output before you share it. Diagnostics are redacted
-  aggregates by design, and only `search` and MCP results carry personal
-  content.
+  aggregates by design; CLI query results, exported attachments and MCP results
+  carry personal content.
 - Respect the privacy of the people in your chats and the law that applies to
   you.
 

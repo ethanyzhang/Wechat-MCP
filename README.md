@@ -1,14 +1,14 @@
 # Wechat-MCP
 
-Wechat-MCP lets Claude Code or Codex search the WeChat history that already
-sits on your Mac. You ask your assistant things like "find the message where
-Anna sent the invoice", and it reads your own chats and files straight from
-WeChat's databases on your Mac.
+Wechat-MCP is a local bridge to the WeChat history that already sits on your
+Mac. Use its command-line interface (CLI) directly to search and read chats, or
+run its MCP server to make the same query tools available to Claude Code, Codex
+or another MCP client. No AI client is required for terminal use.
 
-It reads your history. By default it cannot send messages, cannot post anything
-to your account, and does not talk to any cloud service. Sending is a separate
-opt-in (`serve --enable-send`, off unless you turn it on). Your messages stay
-on your Mac.
+Query commands read straight from WeChat's databases and do not talk to any
+cloud service. Sending text is a separate explicit operation: the CLI always
+provides `send-message`, while the MCP server exposes `send_message` only with
+`serve --enable-send`. The bridge itself opens no network listener.
 
 > **Status: experimental.** It works on WeChat 4.1.15 (builds 270102 and
 > 270135), 4.2.0 (build 270390) and 4.2.1 (builds 270601 and 270604) on macOS 27 with an Apple silicon Mac. Other WeChat versions are
@@ -20,22 +20,23 @@ on your Mac.
 | --- | --- |
 | A Mac with Apple silicon, running macOS 27 | Apple menu > About This Mac |
 | WeChat for Mac, version 4.1.15, 4.2.0 or 4.2.1, signed in | Open WeChat; run `defaults read /Applications/WeChat.app/Contents/Info.plist CFBundleVersion` and look for `270102` or `270135` (4.1.15), `270390` (4.2.0), or `270601` or `270604` (4.2.1) |
-| Claude Code or Codex | `claude --version` or `codex --version` |
+| An MCP client such as Claude Code or Codex (**optional**, only for assistant integration) | `claude --version` or `codex --version` |
 | uv (installs and runs the Python code) | `uv --version`. To install: `brew install uv` |
 | Homebrew (a Mac package installer) | `brew --version`. Install from https://brew.sh |
 | Apple developer tools (provide the debugger that setup uses) | `xcode-select -p`. To install: `xcode-select --install` |
 
 ## Set it up
 
-### Let your agent do it (recommended)
+### Let your agent do it (recommended for MCP use)
 
 Open Claude Code or Codex in any folder, paste the prompt below, and press
 Enter. Your agent installs the project, sets it up and connects itself. It
-stops and asks you before it touches WeChat.
+stops and asks you before it touches WeChat. For CLI-only use, follow the
+manual steps below instead and skip MCP registration.
 
 ```text
-Install and set up Wechat-MCP on this Mac. It is a local, read-only bridge
-that lets you search my WeChat history. You are either Claude Code or Codex;
+Install and set up Wechat-MCP on this Mac. It is a local WeChat query bridge
+with CLI and MCP interfaces. You are either Claude Code or Codex;
 use the matching commands below.
 
 Before you run anything, clone main with `git clone
@@ -198,9 +199,10 @@ is `true`. Look at these fields:
 
 - `ready`: `true` when every required database has a verified key.
 - `discovered_count`, `required_count`, `verified_count`: how many databases
-  the bridge found, needs and verified. `verified_count` should equal
-  `required_count`. The required count is four fixed databases plus one per
-  message shard, so it differs between accounts.
+  the bridge found, needs and verified. `verified_count` includes optional
+  databases and can exceed `required_count`; `ready` is the field that proves
+  every required database verified. The required count is four fixed databases
+  plus one per message shard, so it differs between accounts.
 - `databases`: one entry per database with its `required` flag and `status`.
 - `issues`: reasons for any database that did not verify.
 - `verification_scope` and `full_page_integrity_checked`: how deep the check
@@ -223,9 +225,14 @@ every search and every tool call reads WeChat's databases at that moment. A
 new message appears as soon as WeChat has stored it, and in search results once
 WeChat has added it to its own text index.
 
-## Connect it by hand
+At this point the CLI is ready to use; no MCP client is required. Every read
+tool has an equivalent command, such as `list-conversations`, `recent-messages`
+or `get-context`. See the [command reference](docs/mcp.md#command-line).
 
-Skip this section if your agent already registered the server.
+## Optional: connect an MCP client by hand
+
+Skip this section if you use only the CLI or your agent already registered the
+server.
 
 Run these commands from inside the `Wechat-MCP` folder. `"$PWD"` fills in the
 folder's full path for you.
@@ -258,7 +265,7 @@ Check it with `codex mcp list`, then start a new Codex session.
 Do not move or delete the `Wechat-MCP` folder afterward. Your assistant starts
 the program from that location. If you move it, run the command above again.
 
-## Try it
+## Try it through an MCP client
 
 Ask your assistant:
 
@@ -275,18 +282,19 @@ chats.
 ## Privacy and safety
 
 - **Everything runs on your Mac.** The program has no cloud connection and
-  opens no network port. Your assistant talks to it through a local pipe.
-- **The bridge itself does not write to WeChat.** Day to day it opens WeChat's
-  databases read-only. It cannot edit or delete a message, and has no command
-  that runs shell or database queries for the assistant. Sending exists only
-  when you start the server with `serve --enable-send`; without the flag the
-  `send_message` tool does not exist (see
-  [docs/mcp.md](docs/mcp.md#sending-optional-off-by-default)). The one-time
-  setup is different: it runs a modified copy of WeChat, as described below.
-- **Your assistant sees what it retrieves.** Anything the assistant reads goes
-  to the model behind it. A message could contain text that tries to give the
-  assistant instructions. The bridge labels every result as data, but you stay
-  in charge of what your assistant does next.
+  opens no network port. The CLI prints JSON locally; an MCP client talks to the
+  server through a local pipe.
+- **Queries do not write to WeChat.** They open WeChat's databases read-only,
+  cannot edit or delete a message, and expose no arbitrary shell or SQL command.
+  Text sending is explicit: CLI `send-message` is always available, while MCP
+  `send_message` exists only with `serve --enable-send`
+  ([details](docs/mcp.md#sending-explicit-mcp-is-opt-in)). One-time setup is a
+  separate operation that runs a modified copy of WeChat, as described below.
+- **An assistant sees what it retrieves.** When you use MCP, retrieved content
+  goes to the model behind the client. A message could contain text that tries
+  to give the assistant instructions. The bridge labels every result as data,
+  but you stay in charge of what your assistant does next. CLI output stays in
+  your terminal unless you or another program pass it elsewhere.
 - **Keys live in one private folder.** The folder is
   `~/Library/Application Support/WechatBridge`, and only your Mac user account
   can open it. Anyone who can read that folder can read your chat history. Keep
@@ -320,11 +328,13 @@ place until `setup recover` has finished for that plan. See
 
 ### The one-time setup in detail
 
-Setup is the only step that interacts with WeChat. It follows these steps:
+Setup is the only step that launches a modified WeChat copy. It follows these
+steps:
 
 1. It makes a copy of `WeChat.app` inside the private folder above.
 2. It signs that copy with a local, ad-hoc signature (a signature that
-   your Mac alone trusts). The WeChat you installed is never modified.
+   your Mac alone trusts), preserving the original app's entitlements. The
+   WeChat you installed is never modified.
 3. It launches the copy under Apple's own debugger (LLDB) for up to 150
    seconds and reads the database keys from the copy's memory.
 4. It checks each key against your databases, and keeps the ones that work.
@@ -389,11 +399,14 @@ text.
 
 ## Current capabilities
 
+- Use every query from the CLI, or expose the same operations through MCP.
 - Search messages by word or phrase, including Chinese.
-- Read conversations, contacts, groups and replies.
+- Read conversations, contacts, groups, replies and Moments.
 - Retrieve files that exist on your Mac, with checks that the bytes match.
 - Retrieve static images (JPEG, PNG, WebP) and thumbnails, each labeled as
   an original or a thumbnail.
+- Send a text message explicitly through CLI `send-message`, or through MCP
+  `send_message` when `serve --enable-send` is enabled.
 
 Limits to expect:
 
@@ -431,7 +444,7 @@ change must keep. Report vulnerabilities as described in
 
 - [docs/README.md](docs/README.md): index of all documentation
 - [docs/architecture.md](docs/architecture.md): packages, data flow, runtime state, contracts
-- [docs/mcp.md](docs/mcp.md): MCP tools, limits, client registration
+- [docs/mcp.md](docs/mcp.md): CLI and MCP contracts, limits, client registration
 - [docs/setup.md](docs/setup.md): key capture and recovery
 - [docs/troubleshooting.md](docs/troubleshooting.md): error codes and the safe next step
 - [docs/uninstall.md](docs/uninstall.md): remove the registration, state directory and backups
@@ -451,9 +464,9 @@ The state directory defaults to `~/Library/Application Support/WechatBridge`
 | `inspect-schema` | Validate the tested build's required column mappings |
 | `setup prepare` / `setup run --plan-id ID` / `setup recover --plan-id ID` | One-time key capture and its recovery |
 | `verify-keys [--manifest PATH]` | Re-authenticate saved keys against each database |
-| `status`, `list-conversations`, `list-contacts`, `get-group`, `search-messages` (alias `search`), `get-messages`, `recent-messages`, `list-moments`, `get-moment`, `list-moment-notifications`, `get-context`, `list-attachments`, `get-attachment` | One command per MCP tool, same answers, read live from WeChat's databases (see [docs/mcp.md](docs/mcp.md#command-line)) |
+| `status`, `list-conversations`, `list-contacts`, `get-group`, `search-messages` (alias `search`), `get-messages`, `recent-messages`, `list-moments`, `get-moment`, `list-moment-notifications`, `get-context`, `list-attachments`, `get-attachment` | Thirteen one-shot query commands with the same answers as their MCP tools, read live from WeChat's databases (see [docs/mcp.md](docs/mcp.md#command-line)) |
 | `send-message --conversation-id ID --recipient-name NAME` | Send the text on stdin, with the same guards as `send_message` |
-| `serve [--enable-send]` | Run the MCP server over stdio; `--enable-send` adds `send_message` (see [docs/mcp.md](docs/mcp.md#sending-optional-off-by-default)) |
+| `serve [--enable-send]` | Run the MCP server over stdio; `--enable-send` adds `send_message` (see [docs/mcp.md](docs/mcp.md#sending-explicit-mcp-is-opt-in)) |
 | `prove --selection PATH` | Source-acceptance proof against a private selection (maintainer tool) |
 
 Output is JSON. Exit codes: `0` ok, `2` blocked, not ready, bad arguments
@@ -498,7 +511,7 @@ src/wechat_bridge/
   attachments/  resource mapping, file/image resolution, decoding, caches
   search/       live query repository, cursors, text matching
   mcp/          protocol-independent service and stdio server
-  send/         optional send_message path (serve --enable-send)
+  send/         explicit text sending (CLI send-message; opt-in MCP send_message)
   setup/        one-time key capture, recovery (incl. LLDB helper)
   cli.py        wechat-bridge entry point
   proof.py      source-acceptance gate

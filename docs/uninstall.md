@@ -1,8 +1,9 @@
 # Uninstall
 
-Removing Wechat-MCP takes four steps: unregister the server, delete the private
-state directory, delete the project folder, and clear any backup copy. None of
-it touches WeChat or its data. The bridge only ever read from them.
+Removing Wechat-MCP takes up to four steps: unregister the MCP server if you
+registered one, delete the private state directory, delete the project folder,
+and clear any backup copy. CLI-only use has no MCP registration to remove.
+Uninstalling does not modify WeChat or its data.
 
 Paths below use `<state-dir>` for the private folder. The default is
 `~/Library/Application Support/WechatBridge`. If you set `--state-dir` or
@@ -10,8 +11,8 @@ Paths below use `<state-dir>` for the private folder. The default is
 
 ## 1. Remove the MCP registration
 
-Close any client session that uses the server. Each client starts its own
-`serve` process.
+Skip this step if you used only the CLI. Otherwise close any client session
+that uses the server. Each client starts its own `serve` process.
 
 Claude Code:
 
@@ -87,13 +88,14 @@ the directory and clean it up by hand.
   `scripts/build_sqlcipher.py`. Delete `~/.local/share/wechat-bridge`.
   Homebrew's `sqlcipher` lives elsewhere; `brew uninstall sqlcipher` removes it
   if nothing else needs it.
-- `~/Library/Application Support/WechatBridgeSend` exists only if you ran the
-  server with `--enable-send`. It holds the send log (timestamps, conversation
-  IDs and keyed digests of sent text). Delete it after stopping every bridge
-  process. If you granted Accessibility to the terminal or client for sending,
+- `~/Library/Application Support/WechatBridgeSend` exists only if you used CLI
+  `send-message` or ran the server with `--enable-send`. It holds the send log
+  (timestamps, conversation IDs and keyed digests of sent text). Delete it after
+  stopping every bridge process. If you granted Accessibility to the terminal or client for sending,
   revoke it in System Settings, Privacy & Security.
 - The project folder, for example `~/Wechat-MCP` with its `.venv`. Delete it
-  after step 1, because the registered command pointed into it.
+  after stopping any running bridge process and removing any MCP registration
+  that points into it.
 
 ## 3. Clear the Time Machine exclusion
 
@@ -114,8 +116,8 @@ your backups too.
 ## 4. Confirm nothing remains
 
 ```sh
-claude mcp list                          # no wechat_bridge entry
-codex mcp list                           # no wechat_bridge entry
+claude mcp list                          # if used: no wechat_bridge entry
+codex mcp list                           # if used: no wechat_bridge entry
 ls -d "<state-dir>"                      # No such file or directory
 pgrep -fl wechat-bridge                  # no output
 ls -d ~/.local/share/wechat-bridge       # absent unless you built SQLCipher
@@ -130,5 +132,7 @@ If `pgrep` prints a process, quit the client that started it. Do not run
   modified or re-signed `/Applications/WeChat.app`.
 - Whatever your assistant already received. A model that read messages in an
   earlier session keeps what it saw according to that client's own policy.
+- Files you exported explicitly with `get-attachment --output`; uninstalling
+  does not delete files outside the bridge's own folders.
 - If the keys or identity secret may have leaked, follow
   [SECURITY.md](../.github/SECURITY.md#if-private-material-leaks).

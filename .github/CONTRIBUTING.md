@@ -65,11 +65,12 @@ change should not add one. Match the style of the surrounding file by hand.
 A change that weakens one of these needs a discussion with the maintainers in
 an issue before you write code.
 
-1. **Read-only in production.** Source databases are never written. The only
-   write-side surface is the opt-in `send_message` tool behind
-   `serve --enable-send` (off by default, absent without the flag). No other
-   sending, UI automation, cloud endpoint, network listener, SQL, shell or
-   arbitrary-path surface.
+1. **Read-only queries in production.** Source databases are never written.
+   The only write-side surface to WeChat is explicit text sending: CLI
+   `send-message`, and the opt-in MCP `send_message` tool behind
+   `serve --enable-send`. Both use the same guarded Accessibility path. No other
+   sending, UI automation, cloud endpoint, network listener, arbitrary SQL or
+   shell, or unrestricted filesystem-path surface.
 2. **Private data stays private.** State lives outside the repository. Never
    commit, print or log keys, identity secrets, account identifiers, message
    content or private paths. Errors are `BridgeError("<snake_case_code>")`, never
