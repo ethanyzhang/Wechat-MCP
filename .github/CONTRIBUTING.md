@@ -69,8 +69,9 @@ an issue before you write code.
    The only write-side surface to WeChat is explicit text sending: CLI
    `send-message`, and the opt-in MCP `send_message` tool behind
    `serve --enable-send`. Both use the same guarded Accessibility path. No other
-   sending, UI automation, cloud endpoint, network listener, arbitrary SQL or
-   shell, or unrestricted filesystem-path surface.
+   sending, UI automation, cloud endpoint, network listener, shell, or
+   unrestricted filesystem-path surface. Caller-written SQL exists only as CLI
+   `sql`, through the same read-only, authorizer-restricted, bounded reader.
 2. **Private data stays private.** State lives outside the repository. Never
    commit, print or log keys, identity secrets, account identifiers, message
    content or private paths. Errors are `BridgeError("<snake_case_code>")`, never
@@ -166,7 +167,7 @@ that includes private material is not acceptable.
 - [ ] `uv run pytest -q` passes with no skips other than the 3 LLDB tests after the last change; a change to the LLDB helper also passes `WECHAT_BRIDGE_LLDB_TESTS=1 uv run pytest -m lldb -q`
 - [ ] New behavior and bug fixes have tests; bug fixes include a failing-first regression
 - [ ] Tests use synthetic fixtures only; no real identifiers, keys, content or paths anywhere in the diff
-- [ ] No invariant above is weakened; no new write, send, SQL, shell, network or arbitrary-path capability
+- [ ] No invariant above is weakened; no new write, send, SQL (beyond CLI `sql` through the read-only reader), shell, network or arbitrary-path capability
 - [ ] Every new read, query, decode or reply has an explicit bound
 - [ ] Errors are `BridgeError` codes with no source text or paths
 - [ ] Owning documentation updated in the same change ([docs/README.md](../docs/README.md) lists owners)

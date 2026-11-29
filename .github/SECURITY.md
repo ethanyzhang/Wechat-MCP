@@ -39,8 +39,9 @@ In scope:
   act on the account
 - Leaks of keys, the identity secret, message content, identifiers or private
   paths into logs, errors, diagnostics, tracked files or the wheel
-- Escapes from the CLI or MCP surface: arbitrary SQL, shell, path or network
-  access, path traversal or symlink following in media resolution, bypass of
+- Escapes from the CLI or MCP surface: SQL that writes, attaches, loads an
+  extension or escapes the read-only reader's authorizer and bounds (CLI `sql`
+  is read-only by design), shell, path or network access, path traversal or symlink following in media resolution, bypass of
   size, count or time bounds, or cursor forgery
 - State-directory permission, atomicity or symlink-handling flaws
 - Setup-lifecycle flaws that could terminate the wrong process, leave the
@@ -81,7 +82,8 @@ Trust boundaries and assumptions:
 - **The CLI caller is the local user.** Read commands use the same bounded
   service as MCP and print JSON once, then exit. `send-message` is always
   registered and is an explicit write action; `get-attachment --output` writes
-  only to the caller's explicit new output path.
+  only to the caller's explicit new output path. `sql` runs one caller-written
+  SELECT through the read-only reader and prints raw, unredacted rows.
 - **The MCP client is semi-trusted.** The server exposes thirteen typed read-only
   tools over stdio, with annotated read-only semantics, bounded replies and
   opaque authenticated cursors. It has no SQL, shell, network-listener or

@@ -6,6 +6,7 @@ stays in the background. Only send-message changes anything; it uses the send gu
 """
 import argparse
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -171,13 +172,22 @@ def _get_attachment(service, args) -> dict:
     return metadata
 
 
+def _sql_value(value):
+    """A BLOB becomes {"hex": ...} and an infinite float {"float": "Infinity"}, so the output stays strict JSON."""
+    if isinstance(value, bytes):
+        return {"hex": value.hex()}
+    if isinstance(value, float) and not math.isfinite(value):
+        return {"float": str(value).replace("inf", "Infinity").replace("nan", "NaN")}
+    return value
+
+
 def _sql(config, args) -> dict:
-    """Raw rows of one read-only statement per target database; a BLOB value becomes {"hex": ...} so it fits in JSON."""
+    """Raw rows of one read-only statement per target database."""
     from .adapters.wechat_4_1 import open_adapter
     with open_adapter(config) as adapter:
         results = adapter.run_sql(args.query, database=args.db, conversation_id=args.conversation_id)
     for result in results:
-        result["rows"] = [{k: {"hex": v.hex()} if isinstance(v, bytes) else v for k, v in row.items()} for row in result["rows"]]
+        result["rows"] = [{k: _sql_value(v) for k, v in row.items()} for row in result["rows"]]
     return {"results": results}
 
 

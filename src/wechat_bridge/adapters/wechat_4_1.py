@@ -591,7 +591,8 @@ class Wechat41Adapter:
     def run_sql(self, query, *, database=None, conversation_id=None):
         """Run one caller-written statement through the read-only reader; returns [{database, table, rows}].
 
-        Exactly one target: `database`, a required database's relative path (e.g. message/message_0.db), or
+        Exactly one target: `database`, a required database's relative path (e.g. message/message_0.db; the optional
+        sns/sns.db and message/message_fts.db are not targets), or
         `conversation_id`, which runs the statement once per shard holding that conversation's message table, with each
         `{msg}` replaced by the quoted table name. The reader's authorizer, 5 s deadline, 200-row and 8 MiB limits apply
         to each run. Rows are raw source values: unlike the other read paths, nothing is redacted or mapped to opaque IDs.

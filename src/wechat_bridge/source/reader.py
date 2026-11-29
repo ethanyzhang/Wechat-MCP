@@ -167,6 +167,8 @@ class SourceReader:
                 row = {}
                 for col in range(self.lib.sqlite3_column_count(statement)):
                     name = self.lib.sqlite3_column_name(statement, col).decode("utf-8")
+                    # Rows are dicts, so a repeated name would silently drop a value.
+                    if name in row: raise BridgeError("duplicate_column")
                     kind = self.lib.sqlite3_column_type(statement, col)
                     if kind == 5: value = None
                     elif kind == 1: value = self.lib.sqlite3_column_int64(statement, col)

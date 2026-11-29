@@ -104,9 +104,10 @@ wechat-bridge sql "SELECT name, type FROM pragma_table_info('SessionTable')" --d
 wechat-bridge sql "SELECT min(create_time) AS first, count(*) AS n FROM {msg}" --conversation-id conversation_<hex>
 ```
 
-- `PATH` is a database path relative to `db_storage` as `discover` lists it
-  (`contact/contact.db`, `session/session.db`, `message/message_0.db`, ...);
-  any other path is `unknown_database`. With `--conversation-id` a query
+- `PATH` is one of the required databases, relative to `db_storage`
+  (`contact/contact.db`, `session/session.db`, `message/message_0.db`, ...).
+  The optional `sns/sns.db` and `message/message_fts.db` and any other path are
+  `unknown_database`. With `--conversation-id` a query
   without `{msg}` is `invalid_query`.
 - The statement runs through the same reader as every other command: one
   SELECT, read pragmas only (`table_info`, `table_xinfo`, `index_list`,
@@ -117,7 +118,9 @@ wechat-bridge sql "SELECT min(create_time) AS first, count(*) AS n FROM {msg}" -
   `ATTACH` and other functions are `operation_denied`.
 - Rows are raw source values, not redacted: usernames, wxids and message
   content appear as WeChat stores them, and no opaque IDs are derived. BLOB
-  values print as `{"hex": "..."}`; times are Unix seconds; `message_content`
+  values print as `{"hex": "..."}` and infinite floats as
+  `{"float": "Infinity"}`; result column names must be unique
+  (`duplicate_column`: alias them); times are Unix seconds; `message_content`
   is zstd-compressed when `WCDB_CT_message_content` is set.
 - Shared state (`inventory.json`, `identity.json`, `keys.json`) is written under
   the state-directory lock and replaced atomically, so concurrent commands are
@@ -284,7 +287,7 @@ Codes a tool call can return:
 | `moments_unavailable` | `sns/sns.db` cannot be read; `status.moments_status` says why |
 | `source_busy`, `query_timeout`, `result_too_large` | WeChat held a write lock past the 2 second busy timeout, a statement ran past 5 seconds, or one statement returned more than 8 MiB. Retry |
 | `source_unreadable`, `source_changed` | A database could not be read, or its file was replaced while it was being opened. Retry |
-| `unknown_database`, `result_limit`, `operation_denied`, `multiple_or_empty_statements` | CLI `sql` only: the `--db` path is not a source database, the statement returned more than 200 rows, it was not a plain SELECT, or it held more than one statement |
+| `unknown_database`, `result_limit`, `operation_denied`, `multiple_or_empty_statements`, `duplicate_column` | CLI `sql` only: the `--db` path is not a required source database, the statement returned more than 200 rows, it was not a plain SELECT, it held more than one statement, or two result columns share a name |
 | `setup_required`, `key_coverage_incomplete`, `unsupported_build` | Keys are missing or incomplete, or the installed WeChat build is unsupported. See [troubleshooting.md](troubleshooting.md) |
 | `content_too_large` | A reply or attachment exceeds a bound in [Limits](#limits) |
 | `internal_error` | Any other failure |
