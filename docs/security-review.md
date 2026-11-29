@@ -465,6 +465,11 @@ Recommended soon after release:
   `SQLITE_DENY`. Extensions disabled (`reader.py:90`). Statements must be single
   (`multiple_or_empty_statements`), parameter counts are checked, results are
   bounded (200 rows, 8 MiB, 5 s deadline via progress handler).
+- **Caller-written SQL (CLI `sql`, added after this review).** Runs only through
+  `SourceReader`, so the authorizer, extension lock, single-statement rule and
+  bounds above apply unchanged; `{msg}` is replaced with `schema.quote_table`
+  output. Its rows are unredacted source values by design, and it is CLI-only,
+  never an MCP tool.
 - **SQL identifiers.** The only interpolated identifiers come from
   `schema.quote_table`, which whitelists against observed tables and escapes
   (`adapters/schema.py:35-38`); `archive/store.py` and `search/repository.py`

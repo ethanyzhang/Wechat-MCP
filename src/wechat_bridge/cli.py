@@ -171,6 +171,16 @@ def _get_attachment(service, args) -> dict:
     return metadata
 
 
+def _sql(config, args) -> dict:
+    """Raw rows of one read-only statement per target database; a BLOB value becomes {"hex": ...} so it fits in JSON."""
+    from .adapters.wechat_4_1 import open_adapter
+    with open_adapter(config) as adapter:
+        results = adapter.run_sql(args.query, database=args.db, conversation_id=args.conversation_id)
+    for result in results:
+        result["rows"] = [{k: {"hex": v.hex()} if isinstance(v, bytes) else v for k, v in row.items()} for row in result["rows"]]
+    return {"results": results}
+
+
 def _send_message(config, args, *, driver=None, log_directory=None) -> dict:
     """Send stdin's text (trailing newlines removed) through the Sender the MCP tool uses, with the same log, limits and lock."""
     from .mcp.service import ToolService
@@ -196,6 +206,11 @@ def main(argv: list[str] | None = None) -> int:
     subs.add_parser("doctor")
     subs.add_parser("discover")
     subs.add_parser("inspect-schema")
+    sql = subs.add_parser("sql", help="run one read-only SQL statement on a source database; prints raw rows")
+    sql.add_argument("query")
+    target = sql.add_mutually_exclusive_group(required=True)
+    target.add_argument("--db", help="relative database path, e.g. message/message_0.db")
+    target.add_argument("--conversation-id", help="run on each shard of this chat; {msg} names its message table")
     _add_tool_commands(subs)
     serve = subs.add_parser("serve")
     serve.add_argument("--enable-send", action="store_true", help="also register the text-only send_message tool (drives the WeChat app; see docs/mcp.md)")
@@ -226,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "inspect-schema":
             from .adapters.wechat_4_1 import open_adapter
             result = open_adapter(load_config(args.state_dir)).public_dict()
+        elif args.command == "sql":
+            result = _sql(load_config(args.state_dir), args)
         elif args.command == "prove":
             from .proof import load_selection, run_proof
             report = run_proof(load_config(args.state_dir), load_selection(args.selection))

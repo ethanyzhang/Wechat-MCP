@@ -285,7 +285,9 @@ chats.
   opens no network port. The CLI prints JSON locally; an MCP client talks to the
   server through a local pipe.
 - **Queries do not write to WeChat.** They open WeChat's databases read-only,
-  cannot edit or delete a message, and expose no arbitrary shell or SQL command.
+  cannot edit or delete a message, and expose no shell command. The CLI `sql`
+  command runs caller-written SQL only through the same read-only reader (SELECT
+  only, bounded) and prints raw, unredacted rows; the MCP server has no SQL tool.
   Text sending is explicit: CLI `send-message` is always available, while MCP
   `send_message` exists only with `serve --enable-send`
   ([details](docs/mcp.md#sending-explicit-mcp-is-opt-in)). One-time setup is a
@@ -465,6 +467,7 @@ The state directory defaults to `~/Library/Application Support/WechatBridge`
 | `setup prepare` / `setup run --plan-id ID` / `setup recover --plan-id ID` | One-time key capture and its recovery |
 | `verify-keys [--manifest PATH]` | Re-authenticate saved keys against each database |
 | `status`, `list-conversations`, `list-contacts`, `get-group`, `search-messages` (alias `search`), `get-messages`, `recent-messages`, `list-moments`, `get-moment`, `list-moment-notifications`, `get-context`, `list-attachments`, `get-attachment` | Thirteen one-shot query commands with the same answers as their MCP tools, read live from WeChat's databases (see [docs/mcp.md](docs/mcp.md#command-line)) |
+| `sql QUERY (--db PATH \| --conversation-id ID)` | One read-only SQL statement on a source database, raw rows (see [docs/mcp.md](docs/mcp.md#raw-sql)) |
 | `send-message --conversation-id ID --recipient-name NAME` | Send the text on stdin, with the same guards as `send_message` |
 | `serve [--enable-send]` | Run the MCP server over stdio; `--enable-send` adds `send_message` (see [docs/mcp.md](docs/mcp.md#sending-explicit-mcp-is-opt-in)) |
 | `prove --selection PATH` | Source-acceptance proof against a private selection (maintainer tool) |

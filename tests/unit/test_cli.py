@@ -67,3 +67,54 @@ def test_unexpected_exception_prints_redacted_internal_error(tmp_path, capsys, m
     captured = capsys.readouterr()
     assert json.loads(captured.out) == {"error": "internal_error"}
     assert private not in captured.out + captured.err
+
+
+def test_sql_runs_one_read_only_statement_per_target(tmp_path, capsys, monkeypatch):
+    from tests.support.live import import_case
+    from tests.support.proof import installed_build
+    from wechat_bridge.cli import main
+    cfg = import_case(tmp_path); args = ['--state-dir', str(cfg.state_dir)]
+    installed_build(monkeypatch, tmp_path)
+    assert main(args + ['list-conversations', '--kind', 'group']) == 0
+    conversation = json.loads(capsys.readouterr().out)['items'][0]['conversation_id']
+
+    # One database: raw rows, schema reachable through sqlite_schema and table_info.
+    assert main(args + ['sql', 'SELECT username, type FROM SessionTable ORDER BY username', '--db', 'session/session.db']) == 0
+    result = json.loads(capsys.readouterr().out)['results']
+    assert result == [{'database': 'session/session.db', 'table': None,
+                       'rows': [{'username': 'fictional-alice', 'type': 0}, {'username': 'fictional-room@chatroom', 'type': 1}]}]
+
+    # A conversation: {msg} resolves per shard, BLOBs come back as hex.
+    query = 'SELECT min(create_time) AS first, count(*) AS n, CAST(x\'00ff\' AS BLOB) AS b FROM {msg}'
+    assert main(args + ['sql', query, '--conversation-id', conversation]) == 0
+    result = json.loads(capsys.readouterr().out)['results']
+    assert [(r['database'], r['rows'][0]['first'], r['rows'][0]['n'], r['rows'][0]['b']) for r in result] == [
+        ('message/message_0.db', 1700000000, 2, {'hex': '00ff'}),
+        ('message/message_1.db', 1700000001, 1, {'hex': '00ff'})]
+
+
+def test_sql_refuses_writes_unknown_targets_and_oversized_results(tmp_path, capsys, monkeypatch):
+    from tests.support.live import import_case
+    from tests.support.proof import installed_build
+    from wechat_bridge.cli import main
+    cfg = import_case(tmp_path); args = ['--state-dir', str(cfg.state_dir)]
+    installed_build(monkeypatch, tmp_path)
+    cases = [
+        (['sql', 'DELETE FROM SessionTable', '--db', 'session/session.db'], 'operation_denied'),
+        (['sql', "ATTACH 'x.db' AS x", '--db', 'session/session.db'], 'operation_denied'),
+        (['sql', 'SELECT 1; SELECT 2', '--db', 'session/session.db'], 'multiple_or_empty_statements'),
+        (['sql', 'SELECT 1', '--db', '../outside.db'], 'unknown_database'),
+        (['sql', 'SELECT 1', '--conversation-id', 'conversation_' + '0' * 64], 'invalid_query'),
+        (['sql', 'SELECT 1 FROM {msg}', '--conversation-id', 'conversation_' + '0' * 64], 'conversation_not_found'),
+        (['sql', 'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n LIMIT 201) SELECT i FROM n',
+          '--db', 'session/session.db'], 'result_limit'),
+        (['sql', 'SELECT 1'], 'invalid_arguments'),
+        (['sql', 'SELECT 1', '--db', 'session/session.db', '--conversation-id', 'x'], 'invalid_arguments'),
+    ]
+    for command, code in cases:
+        try:
+            exit_code = main(args + command)
+        except SystemExit as info:
+            exit_code = info.code
+        assert exit_code == 2, command
+        assert json.loads(capsys.readouterr().out) == {'error': code}, command

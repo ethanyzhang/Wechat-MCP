@@ -588,6 +588,33 @@ class Wechat41Adapter:
         return tuple((schema, table.name) for schema in self.schemas if MESSAGE_SHARD.fullmatch(schema.relative_path)
                      for table in schema.tables if MSG_TABLE.fullmatch(table.name))
 
+    def run_sql(self, query, *, database=None, conversation_id=None):
+        """Run one caller-written statement through the read-only reader; returns [{database, table, rows}].
+
+        Exactly one target: `database`, a required database's relative path (e.g. message/message_0.db), or
+        `conversation_id`, which runs the statement once per shard holding that conversation's message table, with each
+        `{msg}` replaced by the quoted table name. The reader's authorizer, 5 s deadline, 200-row and 8 MiB limits apply
+        to each run. Rows are raw source values: unlike the other read paths, nothing is redacted or mapped to opaque IDs.
+        Raises invalid_arguments, unknown_database, conversation_not_found or the reader's query errors.
+        """
+        if (database is None) == (conversation_id is None):
+            raise BridgeError("invalid_arguments")
+        if database is not None:
+            if database not in self._dbs:
+                raise BridgeError("unknown_database")
+            targets = ((database, None, query),)
+        else:
+            if "{msg}" not in query:
+                raise BridgeError("invalid_query")
+            username = self.conversation(conversation_id).source_username
+            targets = tuple((schema.relative_path, table, query.replace("{msg}", schema.quote_table(table)))
+                            for schema, table in self.message_tables(username))
+        results = []
+        for relative, table, statement in targets:
+            with self._open(relative) as reader, reader.transaction() as tx:
+                results.append({"database": relative, "table": table, "rows": tx.query(statement)})
+        return results
+
     def shard_names(self, schema):
         """{Name2Id rowid: username} of one shard; message senders refer to these rows."""
         names, cursor = {}, -1

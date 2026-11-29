@@ -87,6 +87,38 @@ printf '%s' "text" | wechat-bridge send-message --conversation-id conversation_<
   `unconfirmed`. Allow it a long timeout: the first send compiles the helper
   (up to 300 s, once per helper version) and opening a chat may take up to 120 s.
 - `status` reports `read_only: true`: it describes the read commands.
+- `sql` is a CLI-only command with no MCP tool; see [Raw SQL](#raw-sql).
+
+### Raw SQL
+
+`wechat-bridge sql QUERY --db PATH` runs one statement on one source database
+and prints `{"results": [{"database", "table", "rows"}]}`.
+`--conversation-id ID` instead runs it once per message shard that holds that
+chat's table (`table` names it), with each `{msg}` in the query replaced by the
+table's name, since one chat's history spans several `message/message_N.db`
+files.
+
+```sh
+wechat-bridge sql "SELECT name FROM sqlite_schema WHERE type='table'" --db contact/contact.db
+wechat-bridge sql "SELECT name, type FROM pragma_table_info('SessionTable')" --db session/session.db
+wechat-bridge sql "SELECT min(create_time) AS first, count(*) AS n FROM {msg}" --conversation-id conversation_<hex>
+```
+
+- `PATH` is a database path relative to `db_storage` as `discover` lists it
+  (`contact/contact.db`, `session/session.db`, `message/message_0.db`, ...);
+  any other path is `unknown_database`. With `--conversation-id` a query
+  without `{msg}` is `invalid_query`.
+- The statement runs through the same reader as every other command: one
+  SELECT, read pragmas only (`table_info`, `table_xinfo`, `index_list`,
+  `index_info`), the reader's function allowlist (`count`, `max`, `min`, `sum`,
+  `coalesce`, `ifnull`, `hex`, `length`, `lower`, `upper`, `substr`, `abs`,
+  `typeof`, `zeroblob`; so no `LIKE`, `datetime` or `group_concat`), a 5 second
+  deadline, 200 rows (`result_limit`; add a `LIMIT`) and 8 MiB per run. Writes,
+  `ATTACH` and other functions are `operation_denied`.
+- Rows are raw source values, not redacted: usernames, wxids and message
+  content appear as WeChat stores them, and no opaque IDs are derived. BLOB
+  values print as `{"hex": "..."}`; times are Unix seconds; `message_content`
+  is zstd-compressed when `WCDB_CT_message_content` is set.
 - Shared state (`inventory.json`, `identity.json`, `keys.json`) is written under
   the state-directory lock and replaced atomically, so concurrent commands are
   safe; sends are serialized by the send lock.
@@ -252,6 +284,7 @@ Codes a tool call can return:
 | `moments_unavailable` | `sns/sns.db` cannot be read; `status.moments_status` says why |
 | `source_busy`, `query_timeout`, `result_too_large` | WeChat held a write lock past the 2 second busy timeout, a statement ran past 5 seconds, or one statement returned more than 8 MiB. Retry |
 | `source_unreadable`, `source_changed` | A database could not be read, or its file was replaced while it was being opened. Retry |
+| `unknown_database`, `result_limit`, `operation_denied`, `multiple_or_empty_statements` | CLI `sql` only: the `--db` path is not a source database, the statement returned more than 200 rows, it was not a plain SELECT, or it held more than one statement |
 | `setup_required`, `key_coverage_incomplete`, `unsupported_build` | Keys are missing or incomplete, or the installed WeChat build is unsupported. See [troubleshooting.md](troubleshooting.md) |
 | `content_too_large` | A reply or attachment exceeds a bound in [Limits](#limits) |
 | `internal_error` | Any other failure |
