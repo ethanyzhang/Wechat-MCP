@@ -10,7 +10,7 @@ differs.
 | Component | Version |
 | --- | --- |
 | macOS | 27.0, arm64 |
-| WeChat | 4.1.15, builds 270102 and 270135; 4.2.0, build 270390; 4.2.1, build 270601 |
+| WeChat | 4.1.15, builds 270102 and 270135; 4.2.0, build 270390; 4.2.1, builds 270601 and 270604 |
 | Python | 3.14.6 |
 | Native SQLCipher / SQLite | 4.19.0 community / 3.53.4 (checksum-verified source build) |
 | MCP SDK | `mcp==2.3.0` (pinned) |
@@ -21,7 +21,7 @@ three steps:
 
 1. The installed app's `CFBundleShortVersionString` and `CFBundleVersion` must be
    a pair in `SUPPORTED_VERSIONS` (`4.1.15` with `270102` or `270135`; `4.2.0`
-   with `270390`; `4.2.1` with `270601`). Otherwise the adapter raises `unsupported_build`.
+   with `270390`; `4.2.1` with `270601` or `270604`). Otherwise the adapter raises `unsupported_build`.
 2. The required tables and columns must match the explicit mappings, and the
    rowid and primary-key identity constraints must hold. Otherwise the adapter
    raises `unsupported_schema`.
@@ -146,6 +146,21 @@ build gate was widened only in memory for the check; no setup ran.
 Not re-checked for 270601: media formats, message-type coverage beyond this
 sample, latency and the LLDB setup capture. A future setup on this build needs
 its own revalidation.
+
+### 29 November 2026 (build 270604, WeChat 4.2.1)
+
+WeChat auto-updated from build 270601 to 270604 (still 4.2.1) on this machine,
+and every tool failed closed with `unsupported_build`. Build 270604 is now
+accepted by the gate, on **no live evidence yet**: no keys are saved on this
+machine, so `verify-keys` and `inspect-schema` cannot run until a setup capture
+succeeds. As with 270135 and 270601, a four-digit build bump within the same
+short version has so far kept required schemas identical, but that is a
+pattern, not a check.
+
+Not checked at all for 270604: schema, saved keys, media formats,
+message-type coverage and the LLDB setup capture. Run `verify-keys` and
+`inspect-schema` after the first successful setup on this build and remove or
+amend this entry if anything differs.
 
 ## Known gaps
 

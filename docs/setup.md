@@ -4,7 +4,7 @@ Setup captures WeChat's per-database SQLCipher keys once and saves them in the
 private state directory. Every ordinary read afterwards uses the saved keys.
 
 Supported environment: macOS on Apple silicon (arm64), WeChat 4.1.15 builds
-270102 and 270135, 4.2.0 build 270390, or 4.2.1 build 270601 (`SUPPORTED_VERSIONS` in `src/wechat_bridge/adapters/wechat_4_1.py`).
+270102 and 270135, 4.2.0 build 270390, or 4.2.1 builds 270601 and 270604 (`SUPPORTED_VERSIONS` in `src/wechat_bridge/adapters/wechat_4_1.py`).
 The number of required databases is four fixed databases plus one per message
 shard, so it differs between accounts (see [compatibility.md](compatibility.md)).
 
@@ -55,7 +55,7 @@ Run every command from the repository root.
    `doctor` prints one JSON object with `python_version`, `architecture`,
    `sqlcipher_available`, `configured`, `wechat_version` and `wechat_build`.
    Continue only when `sqlcipher_available` is `true`, `wechat_version` is
-   `4.1.15` and `wechat_build` is `270102` or `270135`, `4.2.0` and `270390`, or `4.2.1` and `270601`.
+   `4.1.15` and `wechat_build` is `270102` or `270135`, `4.2.0` and `270390`, or `4.2.1` and `270601` or `270604`.
 
 2. Discover the account and create the configuration.
 
