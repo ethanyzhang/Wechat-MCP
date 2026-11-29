@@ -151,16 +151,21 @@ its own revalidation.
 
 WeChat auto-updated from build 270601 to 270604 (still 4.2.1) on this machine,
 and every tool failed closed with `unsupported_build`. Build 270604 is now
-accepted by the gate, on **no live evidence yet**: no keys are saved on this
-machine, so `verify-keys` and `inspect-schema` cannot run until a setup capture
-succeeds. As with 270135 and 270601, a four-digit build bump within the same
-short version has so far kept required schemas identical, but that is a
-pattern, not a check.
+accepted by the gate and has passed these live checks:
 
-Not checked at all for 270604: schema, saved keys, media formats,
-message-type coverage and the LLDB setup capture. Run `verify-keys` and
-`inspect-schema` after the first successful setup on this build and remove or
-amend this entry if anything differs.
+- LLDB setup completed with `status: verified` and `recovery_status: recovered`;
+  temporary key copies were removed. The trial copy must retain the original
+  app's entitlements when ad-hoc signed, or it exits because macOS denies access
+  to the WeChat container.
+- `verify-keys` reports `ready: true`: all 15 required databases and 30 of 31
+  discovered databases verified. The remaining optional database has no key and
+  is reported as `auxiliary_storage_unhandled`.
+- `inspect-schema` reports `status: ok`, with 15 required schemas and 11 message
+  shards.
+- `search "hello" --limit 5` returned five text results, all parsed as `ok`.
+
+Not checked for 270604: media formats, message-type coverage beyond this sample,
+full-page integrity and the `prove` acceptance gate.
 
 ## Known gaps
 

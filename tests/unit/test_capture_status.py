@@ -19,3 +19,11 @@ def test_capture_subprocess_reports_distinct_failure(tmp_path, monkeypatch, exit
                            config=SimpleNamespace(account_root=tmp_path / "account"))
     with pytest.raises(BridgeError, match=f"^{expected}$"):
         backend.capture(plan)
+
+
+def test_sign_copy_preserves_entitlements(tmp_path, monkeypatch):
+    commands = []
+    monkeypatch.setattr("wechat_bridge.setup.system.command",
+                        lambda args, **kwargs: commands.append(args))
+    SystemBackend().sign_copy(tmp_path / "WeChat-trial.app")
+    assert "--preserve-metadata=entitlements" in commands[0]

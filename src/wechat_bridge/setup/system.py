@@ -84,7 +84,8 @@ class SystemBackend:
     def sign_copy(self, path):
         """Ad-hoc sign the trial copy only; refuses the installed app (invalid_setup_copy)."""
         if path == self.app or path.name != "WeChat-trial.app": raise BridgeError("invalid_setup_copy")
-        command(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(path)], timeout=120)
+        command(["/usr/bin/codesign", "--force", "--deep", "--sign", "-",
+                 "--preserve-metadata=entitlements", str(path)], timeout=120)
         command(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(path)], timeout=60)
 
     def capture(self, plan):

@@ -154,7 +154,8 @@ Run every command from the repository root.
 1. Verifies the plan is unexpired, the installed signature is unchanged, the
    database identities still match, and WeChat is not running.
 2. Copies `/Applications/WeChat.app` into the plan directory as
-   `WeChat-trial.app` and signs that copy ad hoc.
+   `WeChat-trial.app` and signs that copy ad hoc, preserving the original app's
+   entitlements so macOS still grants access to the WeChat container.
 3. Launches only the copy, under Apple LLDB, for up to 150 seconds. The copy
    uses the same account data as the original; it is not an isolated sandbox.
 4. Accepts captured material only when it authenticates a page of a selected
@@ -205,7 +206,7 @@ The plan's concrete commands are:
 - `codesign --verify --deep --strict /Applications/WeChat.app`, then
   `codesign -dvvv` for the signature fingerprint.
 - `ditto /Applications/WeChat.app <plan-directory>/WeChat-trial.app`.
-- `codesign --force --deep --sign - <plan-directory>/WeChat-trial.app`, then
+- `codesign --force --deep --sign - --preserve-metadata=entitlements <plan-directory>/WeChat-trial.app`, then
   signature verification of the copy.
 - `/usr/bin/python3 <checkout>/src/wechat_bridge/setup/lldb_capture.py --exe <copy>/Contents/MacOS/WeChat --db-root <account>/db_storage --out <plan-directory>/captured.json --owned <plan-directory>/owned.json --timeout 150`,
   with `PYTHONPATH` from `/usr/bin/lldb -P`.
