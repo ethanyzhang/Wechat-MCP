@@ -405,8 +405,8 @@ text.
 - Search messages by word or phrase, including Chinese.
 - Read conversations, contacts, groups, replies and Moments.
 - Retrieve files that exist on your Mac, with checks that the bytes match.
-- Retrieve static images (JPEG, PNG, WebP) and thumbnails, each labeled as
-  an original or a thumbnail.
+- Retrieve static images (JPEG, PNG, WebP), their full-resolution copies and
+  thumbnails, each labeled as an original, hd or a thumbnail.
 - Send a text message explicitly through CLI `send-message`, or through MCP
   `send_message` when `serve --enable-send` is enabled.
 

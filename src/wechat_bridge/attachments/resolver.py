@@ -128,8 +128,13 @@ def resolve_attachment(ref, config, *, decode=True, max_source_bytes=None):
             raise BridgeError("attachment_identity_mismatch")
         result.source_sha256 = sha
         result.verification_basis = "size_and_digest" if ref.expected_digest else "direct_mapping_and_size" if ref.expected_size is not None else "direct_mapping"
-        # Thumbnail suffixes stay thumbnails; they never satisfy an original request.
-        representation = "thumbnail" if ref.relative_path.endswith(("_t.dat", "_h.dat")) else ref.representation
+        # For images the file suffix decides the label: a _t.dat thumbnail never
+        # satisfies an original request, and _h.dat is the full-resolution copy.
+        # An ordinary file keeps its own label whatever its name ends with.
+        representation = ref.representation
+        if ref.kind == "image":
+            representation = ("thumbnail" if ref.relative_path.endswith("_t.dat")
+                              else "hd" if ref.relative_path.endswith("_h.dat") else ref.representation)
         result.representation = representation
         if ref.kind == "image" and decode:
             result.decoded = decode_image(stream, material=load_image_material(config))

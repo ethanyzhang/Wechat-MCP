@@ -13,6 +13,12 @@ from .models import AttachmentRef
 from .resolver import open_media, file_identity
 
 
+# Image resource type -> (file suffix, representation). 65537 is the full-resolution
+# copy WeChat stores as <md5>_h.dat when the sender sent the original; its size
+# matches that file on 4.2.1 build 270604, and it is larger than the .dat copy.
+IMAGE_LAYOUTS = {131073: (".dat", "original"), 262145: ("_t.dat", "thumbnail"), 65537: ("_h.dat", "hd")}
+
+
 def _field(data, number):
     fields = [f for f in parse_fields(data) if f.number == number and f.wire_type == 2]
     if len(fields) != 1:
@@ -66,7 +72,10 @@ def attachment_refs(adapter, message):
             if type(row["size"]) is not int or row["size"] < 0:
                 raise BridgeError("attachment_metadata_variant_unsupported")
             if message.type == "file":
-                if row["type"] != 3342339:
+                # The low 16 bits mark an ordinary file (3); the high bits are WeChat's
+                # extension class (observed 0x33 pdf, 0x34 docx, 0x1F xlsx, 0x0B m4a,
+                # 0x01 zip/rar, 0 other) and do not change the detail or hardlink layout.
+                if type(row["type"]) is not int or row["type"] & 0xFFFF != 3:
                     raise BridgeError("attachment_metadata_variant_unsupported")
                 nested = _field(row["detail"], 1)
                 original = _field(nested, 1).decode("utf-8")
@@ -92,12 +101,12 @@ def attachment_refs(adapter, message):
                            expected_digest=digest, mapping_provenance="resource_hardlink", declared_local=row["status"] == 1)
             else:
                 resource = _field(_field(row["info"], 2), 1).decode("ascii")
-                if not re.fullmatch(r"[0-9a-f]{32}", resource) or row["type"] not in (131073, 262145):
+                if not re.fullmatch(r"[0-9a-f]{32}", resource) or row["type"] not in IMAGE_LAYOUTS:
                     raise BridgeError("attachment_metadata_variant_unsupported")
+                suffix, representation = IMAGE_LAYOUTS[row["type"]]
                 month = datetime.fromtimestamp(int(message.source_timestamp), UTC).astimezone().strftime("%Y-%m")
-                thumbnail = row["type"] == 262145
-                relative = "msg/attach/" + hashlib.md5(username.encode()).hexdigest() + "/" + month + "/Img/" + resource + ("_t.dat" if thumbnail else ".dat")
-                ref = make(row["resource_id"], relative_path=relative, expected_size=row["size"], representation="thumbnail" if thumbnail else "original",
+                relative = "msg/attach/" + hashlib.md5(username.encode()).hexdigest() + "/" + month + "/Img/" + resource + suffix
+                ref = make(row["resource_id"], relative_path=relative, expected_size=row["size"], representation=representation,
                            mapping_provenance="resource_layout", declared_local=row["status"] == 1)
             try:
                 with open_media(adapter.config, ref.relative_path) as stream:

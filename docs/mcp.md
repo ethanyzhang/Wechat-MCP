@@ -146,7 +146,7 @@ failures (the caller's rejected value is not echoed). Opaque IDs have the form
 | `get_moment` | `moment_id` | One post with all stored likes and comments |
 | `list_moment_notifications` | `moment_id`, `start`, `end`, `limit`, `cursor` | Rows of the account's Moments notification table, newest first. `kind_inferred` (`like`, `comment`, `unknown`) is inferred from the source type code (1 has no text, 2 has text), not a source fact; `involves_me` is the source's `is_relative_me` flag; `source_unread_flag` and `source_read_flag` are cached source values (in the account examined they were never set to unread), not the app's current state, so there is no unread filter; deleted comments keep `deleted: true` and no text; a deletion flag other than 0 or 1 is `null` (unknown) with no text |
 | `get_context` | `message_id`, `before` (10), `after` (10) | A message plus at most 100 combined neighbors from its conversation, across all of its shards |
-| `list_attachments` | `message_id`, `kind` (`image`\|`file`), `representation` (`original`\|`thumbnail`), `availability`, `limit`, `cursor` | Attachment metadata; `local_unverified` means bytes not yet checked |
+| `list_attachments` | `message_id`, `kind` (`image`\|`file`), `representation` (`original`\|`hd`\|`thumbnail`), `availability`, `limit`, `cursor` | Attachment metadata; `local_unverified` means bytes not yet checked |
 | `get_attachment` | `attachment_id`, `representation` (`auto`\|`source`\|`decoded`), `max_bytes` | Verified bytes plus metadata (hashes, labels, resource URI) |
 
 Filter values: message `type` is one of `text`, `image`, `file`, `reply`,
@@ -206,11 +206,13 @@ implemented.
 - `auto` decodes images and returns files as source bytes.
 - Supported decoded images arrive as MCP image content. Files and explicitly
   requested source bytes arrive as embedded binary resources.
-- The server preserves original/thumbnail and source/decoded labels. A client
+- The server preserves original/hd/thumbnail and source/decoded labels. A client
   can fetch an unsupported original (for example WXGF) as labeled source bytes
   and nothing else.
 - Resource URIs have the form
-  `wechat-attachment://content/{attachment_id}/{representation}`. The bytes
+  `wechat-attachment://content/{attachment_id}/{representation}`, where
+  `{representation}` is `auto`, `source` or `decoded` (the content form, not
+  the `original`, `hd` or `thumbnail` label from `list_attachments`). The bytes
   are resolved from the current source each time the resource is read.
 
 ## Paging

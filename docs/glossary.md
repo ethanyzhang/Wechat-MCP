@@ -13,7 +13,7 @@ replies, contacts, groups and attachment references. See
 [architecture.md](architecture.md#packages).
 
 **Attachment ref.** A record that ties a message to a file or image resource,
-with a kind, a representation (original or thumbnail) and an availability. The
+with a kind, a representation (original, hd or thumbnail) and an availability. The
 bytes come from WeChat's media folders on request. See
 [mcp.md](mcp.md#attachment-delivery).
 
@@ -71,7 +71,9 @@ copy, the databases and the recovery state. See [setup.md](setup.md#procedure).
 samples against the source. The public report omits content and identifiers.
 See [architecture.md](architecture.md#key-contracts).
 
-**Representation.** `original`, `thumbnail`, `source` or `decoded`. The server
+**Representation.** `original`, `hd`, `thumbnail`, `source` or `decoded`.
+An image can have all three of `original`, `hd` and `thumbnail`: `hd` is the
+full-resolution copy WeChat keeps when the sender sent the original image. The server
 keeps the label with the bytes and never substitutes one for another. See
 [mcp.md](mcp.md#attachment-delivery).
 

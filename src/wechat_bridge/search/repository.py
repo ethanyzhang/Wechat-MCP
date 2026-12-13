@@ -593,7 +593,7 @@ class QueryRepository:
         """Attachment metadata with an unverified availability label, in attachment ID order; raises invalid_filter."""
         if message_id is not None:
             valid_id(message_id, 'message')
-        if kind not in (None, 'image', 'file') or representation not in (None, 'original', 'thumbnail'):
+        if kind not in (None, 'image', 'file') or representation not in (None, 'original', 'hd', 'thumbnail'):
             raise BridgeError('invalid_filter')
         if availability not in (None, 'local_unverified', 'not_local', 'unsupported_format', 'identity_mismatch'):
             raise BridgeError('invalid_filter')
