@@ -70,6 +70,20 @@ class ToolService:
                          'image_decoding': {'supported': ['JPEG', 'PNG', 'WEBP', 'legacy_XOR', 'V1_DAT', 'V2_DAT'],
                                             'unsupported': ['animated', 'WXGF', 'HEVC']}}
 
+    def voice(self, message_id: str) -> tuple[dict, bytes]:
+        """Decode a voice message for explicit audio retrieval."""
+        from ..attachments.voice import decode_voice, RATE
+        data = decode_voice(self.queries.voice_data(message_id))
+        return {'message_id': message_id, 'mime_type': 'audio/wav',
+                'duration_ms': (len(data) - 44) * 1000 // (2 * RATE)}, data
+
+    def transcribe_voice(self, message_id: str) -> dict:
+        """Return only the local speech recognition result and its source metadata."""
+        from ..attachments.transcription import transcribe
+        metadata, wav = self.voice(message_id)
+        return {'message_id': message_id, 'duration_ms': metadata['duration_ms'],
+                'language': 'zh', 'text': transcribe(wav)}
+
     def attachment(self, attachment_id: str, *, representation: str = 'auto', max_bytes: int = DEFAULT_CONTENT_BYTES) -> tuple:
         """Return (metadata, bytes or None) for one attachment, at most max_bytes.
 

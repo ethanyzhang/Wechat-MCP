@@ -37,7 +37,7 @@ shard, so it differs between accounts (see [compatibility.md](compatibility.md))
 | WeChat 4.1.15, 4.2.0 or 4.2.1 at `/Applications/WeChat.app`, signed in on this Mac | `uv run wechat-bridge doctor` shows `wechat_version` and `wechat_build` |
 | Apple Command Line Tools (provide `/usr/bin/lldb` and a `/usr/bin/python3` that imports `lldb`) | `xcode-select -p` prints a path; install with `xcode-select --install` |
 | SQLCipher native library (Homebrew `sqlcipher`, or built with `scripts/build_sqlcipher.py`) | `doctor` shows `"sqlcipher_available": true` |
-| Project environment | `uv sync --locked` (installs Python 3.14 if missing; `requires-python` is `>=3.14,<3.15`) |
+| Project environment | `uv run --locked python scripts/install.py` (installs Python 3.14 if missing; `requires-python` is `>=3.14,<3.15`) |
 | A phone nearby | The temporary WeChat window may ask for login confirmation on the phone |
 
 ## Procedure
@@ -47,9 +47,13 @@ Run every command from the repository root.
 1. Install and check the environment.
 
    ```sh
-   uv sync --locked
+   uv run --locked python scripts/install.py
    uv run wechat-bridge doctor
    ```
+
+   The install command verifies the [local Whisper model](mcp.md#offline-chinese-transcription)
+   and downloads it if needed. A model warning affects only transcription.
+   Continue with the remaining steps and repeat the install command later to retry.
 
    `doctor` prints one JSON object with `python_version`, `architecture`,
    `sqlcipher_available`, `configured`, `wechat_version` and `wechat_build`.

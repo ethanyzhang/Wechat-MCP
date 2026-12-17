@@ -224,6 +224,8 @@ def decode_message(row, source, identities) -> Message:
             message = replace(message, type="system", text=text)
         elif raw_type == 1:
             message = replace(message, type="text", text=text)
+        elif base_type == 34:
+            message = replace(message, type="voice")
         elif base_type == 3:
             root = parse_xml(data)
             if root.tag != "msg" or root.find("img") is None:

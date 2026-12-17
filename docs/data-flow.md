@@ -124,11 +124,12 @@ private copy of the history.
 ### 6. CLI or MCP response
 
 - **Owner:** `mcp/service.py` (the shared protocol-independent service),
-  `cli.py` (one-shot JSON commands) and `mcp/server.py` (thirteen typed
+  `cli.py` (one-shot JSON commands) and `mcp/server.py` (fifteen typed
   read-only tools over stdio).
 - **Does:** validates arguments, calls the repository, resolves attachments on
   demand, and encodes one compact JSON reply. The CLI prints that JSON to
   stdout and exits; in `serve`, stdout carries MCP protocol only.
+- **Voice:** On request, the adapter matches the chat, local ID, timestamp and available server ID in optional media shards. SILK and PCM travel through pipes to and from a separate decoder process. Transcription passes the WAV in memory to a local Whisper process and returns only text and metadata. No audio files are created unless the caller requests CLI output.
 - **Attachments:** `attachments/resolver` opens the media file with a
   no-follow descriptor pinned beneath the account's media roots and checks
   size and SHA-256. Supported images are decoded. A thumbnail
@@ -146,10 +147,10 @@ private copy of the history.
 | WeChat media | Read through no-follow descriptors; never modified | `attachments/resolver.py` |
 | Private state | Owner-only, symlink-rejecting, atomic writes | `core/config.py` |
 | Query time | Source reads through the read-only reader only; no disk writes beyond an `inventory.json` update for a new or changed incarnation | `search/repository.py`, `source/discovery.py` |
-| CLI query surface | Thirteen read operations; JSON output; no arbitrary SQL or shell. Explicit `get-attachment --output` writes a new output file, and `send-message` sends text | `cli.py`, `mcp/service.py` |
-| MCP surface | Thirteen read-only tools; no SQL, shell or arbitrary path; `send_message` exists only with `serve --enable-send` | `mcp/server.py` tool set |
+| CLI query surface | Fifteen read operations; JSON output; no arbitrary SQL or shell. Explicit `get-attachment --output` or `get-voice --output` writes a new output file, and `send-message` sends text | `cli.py`, `mcp/service.py` |
+| MCP surface | Fifteen read-only tools; no SQL, shell or arbitrary path; `send_message` exists only with `serve --enable-send` | `mcp/server.py` tool set |
 
-The query path never writes WeChat content. Setup and explicit text sending are
+Only an explicit CLI export saves retrieved content. Setup and explicit text sending are
 separate operations: setup launches a signed copy under LLDB once, and sending
 drives the open app through Accessibility. See [setup.md](setup.md) and
 [mcp.md](mcp.md#sending-explicit-mcp-is-opt-in).

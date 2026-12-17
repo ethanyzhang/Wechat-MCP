@@ -62,7 +62,7 @@ Every tool is also a `wechat-bridge` subcommand that calls the same service
 method and prints the same JSON object on stdout, then exits: nothing runs in
 the background, and each command reads the databases when it runs. Tool names
 become dashed commands and arguments become dashed flags; the ID argument of
-`get_group`, `get_messages`, `get_moment`, `get_context` and `get_attachment`
+`get_group`, `get_messages`, `get_moment`, `get_context`, `get_voice`, `transcribe_voice` and `get_attachment`
 and the query of `search_messages` are positional.
 
 ```sh
@@ -70,13 +70,15 @@ wechat-bridge list-conversations --unread-only --sort recent --limit 20
 wechat-bridge recent-messages --start 2026-11-24T00:00:00-06:00
 wechat-bridge search-messages 发票 --conversation-id conversation_<hex>
 wechat-bridge get-context message_<hex> --before 5 --after 5
+wechat-bridge transcribe-voice message_<hex>
+wechat-bridge get-voice message_<hex> --output clip.wav
 wechat-bridge get-attachment attachment_<hex> --output ~/Desktop/file.bin
 printf '%s' "text" | wechat-bridge send-message --conversation-id conversation_<hex> --recipient-name "Full name"
 ```
 
 - Errors print `{"error": code}` and exit 2; argument errors print
   `invalid_arguments` without echoing the value.
-- `get-attachment` prints the metadata. With `--output PATH` it also writes the
+- `get-voice` and `get-attachment` print the metadata. With `--output PATH` each writes the
   bytes to a new file (mode 0600; an existing path is `output_exists`). There is
   no `resource_uri` on the command line.
 - `send-message` reads the text from stdin (trailing newlines removed) and goes
@@ -128,7 +130,7 @@ wechat-bridge sql "SELECT min(create_time) AS first, count(*) AS n FROM {msg}" -
 
 ## Tools
 
-All thirteen tools are annotated read-only, non-destructive, idempotent and closed-world.
+All fifteen tools are annotated read-only, non-destructive, idempotent and closed-world.
 Unknown arguments return `invalid_arguments`, as do SDK argument-validation
 failures (the caller's rejected value is not echoed). Opaque IDs have the form
 `<kind>_<64 hex>`.
@@ -147,6 +149,8 @@ failures (the caller's rejected value is not echoed). Opaque IDs have the form
 | `list_moment_notifications` | `moment_id`, `start`, `end`, `limit`, `cursor` | Rows of the account's Moments notification table, newest first. `kind_inferred` (`like`, `comment`, `unknown`) is inferred from the source type code (1 has no text, 2 has text), not a source fact; `involves_me` is the source's `is_relative_me` flag; `source_unread_flag` and `source_read_flag` are cached source values (in the account examined they were never set to unread), not the app's current state, so there is no unread filter; deleted comments keep `deleted: true` and no text; a deletion flag other than 0 or 1 is `null` (unknown) with no text |
 | `get_context` | `message_id`, `before` (10), `after` (10) | A message plus at most 100 combined neighbors from its conversation, across all of its shards |
 | `list_attachments` | `message_id`, `kind` (`image`\|`file`), `representation` (`original`\|`hd`\|`thumbnail`), `availability`, `limit`, `cursor` | Attachment metadata; `local_unverified` means bytes not yet checked |
+| `transcribe_voice` | `message_id` | Chinese voice to text on demand. Returns `message_id`, `duration_ms`, `language` (zh) and machine-generated `text`. Requires [local model setup](#offline-chinese-transcription). |
+| `get_voice` | `message_id` | Use a message with `type=voice`. Returns duration in milliseconds and an MCP audio block (mono 24 kHz PCM WAV). Requires a client that accepts audio. No automatic transcription. |
 | `get_attachment` | `attachment_id`, `representation` (`auto`\|`source`\|`decoded`), `max_bytes` | Verified bytes plus metadata (hashes, labels, resource URI) |
 
 Filter values: message `type` is one of `text`, `image`, `file`, `reply`,
@@ -282,6 +286,10 @@ Codes a tool call can return:
 | `invalid_arguments` | Unknown argument, or the SDK rejected an argument's type or range |
 | `invalid_filter` | `kind`, `type`, `representation` or `availability` outside the listed values |
 | `invalid_query`, `invalid_time_range`, `invalid_limit`, `invalid_context_limit`, `invalid_content_limit`, `invalid_id` | A value failed validation |
+| `voice_model_missing`, `voice_model_invalid` | The local Whisper model is absent or its checksum differs. See [model setup](#offline-chinese-transcription). |
+| `transcription_timeout`, `transcription_failed`, `no_speech_detected` | The worker exceeded 120 seconds, failed or exceeded 64 KiB of text, or returned empty text. |
+| `not_voice_message`, `voice_unavailable`, `voice_ambiguous`, `voice_source_unavailable` | The message is not voice, has no local clip, matches multiple clips, or a media shard lacks a verified key or has an incompatible schema. |
+| `unsupported_voice_format`, `voice_decode_failed` | Expected WeChat SILK V3. Native decoding runs in a separate process with a 10-second timeout and an 8 MiB WAV limit. |
 | `invalid_representation`, `unsupported_representation` | `get_attachment` representation is unknown, or `decoded` was requested for a non-image |
 | `invalid_cursor` | The cursor is malformed, unauthenticated, or bound to a different method, filter set or limit |
 | `conversation_not_found`, `message_not_found`, `attachment_not_found`, `group_not_found`, `moment_not_found` | The ID is absent from the current source |
@@ -291,10 +299,36 @@ Codes a tool call can return:
 | `source_unreadable`, `source_changed` | A database could not be read, or its file was replaced while it was being opened. Retry |
 | `unknown_database`, `result_limit`, `operation_denied`, `multiple_or_empty_statements`, `duplicate_column` | CLI `sql` only: the `--db` path is not a required source database, the statement returned more than 200 rows, it was not a plain SELECT, it held more than one statement, or two result columns share a name |
 | `setup_required`, `key_coverage_incomplete`, `unsupported_schema` | Keys are missing or incomplete, or the database layout changed. See [troubleshooting.md](troubleshooting.md) |
-| `content_too_large` | A reply or attachment exceeds a bound in [Limits](#limits) |
+| `content_too_large` | A decoded WAV exceeds 8 MiB, or a reply or attachment exceeds a bound in [Limits](#limits) |
 | `internal_error` | Any other failure |
 
 When an attachment exists but its bytes are not deliverable, `get_attachment`
 returns the metadata without an error. The `availability` field (`not_local`,
 `unsupported_format`, `identity_mismatch`) and `diagnostic_code` (for example
 `attachment_not_local` or `attachment_mapping_unsupported`) carry the reason.
+
+
+## Offline Chinese transcription
+
+Only `transcribe_voice` requires the Whisper model. The standard install command
+also works for upgrades and retries. From the repository root, run
+
+```sh
+uv run --locked python scripts/install.py
+```
+
+After uv installs the locked dependencies, the script checks
+`~/.cache/whisper.cpp/ggml-small-q5_1.bin`. A valid copy skips the download.
+If missing or corrupt, the script downloads the [Whisper small model](https://huggingface.co/ggerganov/whisper.cpp)
+over HTTPS and replaces the cached file only after checking size and SHA-256.
+A warning leaves the other tools available. If the cache path contains a symlink,
+the installer refuses to write through it. A bare `uv sync --locked` installs
+dependencies only. Neither CLI queries nor the MCP server download models.
+
+Expected SHA-256 is `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`.
+Restart the MCP server after upgrading the bridge to load the new tool.
+Use `get_messages` with `type="voice"`, then pass one returned message ID to
+`transcribe_voice`. The bridge checks the model hash and runs Whisper locally
+without downloading models, storing transcripts or sending audio to an external
+service. The caller receives the transcript. Recognition may be inaccurate.
+Use `get_voice` to check the recording.

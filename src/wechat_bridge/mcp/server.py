@@ -1,4 +1,4 @@
-"""Thirteen typed read-only tools over stdio; stdout is protocol only."""
+"""Fifteen typed read-only tools over stdio; stdout is protocol only."""
 import base64
 import inspect
 from importlib.metadata import version as package_version
@@ -6,7 +6,7 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError
-from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, ImageContent, TextContent, ToolAnnotations
+from mcp.types import AudioContent, BlobResourceContents, CallToolResult, EmbeddedResource, ImageContent, TextContent, ToolAnnotations
 from pydantic import Field
 
 from ..core.errors import BridgeError
@@ -56,14 +56,16 @@ def _invoke(callback):
         return _error('internal_error')
 
 
-def _attachment(service, attachment_id, representation, max_bytes):
+def _binary(callback):
     try:
-        metadata, data = service.attachment(attachment_id, representation=representation, max_bytes=max_bytes)
+        metadata, data = callback()
         reply = _metadata(metadata)
         if data is None:
             return reply
         encoded = base64.b64encode(data).decode('ascii')
-        if metadata['content_representation'] == 'decoded':
+        if metadata['mime_type'] == 'audio/wav':
+            reply.content.append(AudioContent(type='audio', data=encoded, mime_type=metadata['mime_type']))
+        elif metadata['content_representation'] == 'decoded':
             reply.content.append(ImageContent(type='image', data=encoded, mime_type=metadata['mime_type']))
         else:
             reply.content.append(EmbeddedResource(type='resource', resource=BlobResourceContents(
@@ -78,7 +80,7 @@ def _attachment(service, attachment_id, representation, max_bytes):
 
 
 def create_server(config, *, enable_send=False, send_driver=None, adapter_factory=None):
-    """Build the MCP server with thirteen read-only tools and one attachment resource (plus send_message when enable_send).
+    """Build the MCP server with fifteen read-only tools and one attachment resource (plus send_message when enable_send).
 
     Every tool reads WeChat's databases at call time. Unknown tool arguments are rejected with invalid_arguments.
     """
@@ -189,7 +191,17 @@ def create_server(config, *, enable_send=False, send_driver=None, adapter_factor
     @tool
     def get_attachment(attachment_id: AttachmentId, representation: str = 'auto', max_bytes: ContentLimit = DEFAULT_CONTENT_BYTES) -> CallToolResult:
         """Deliver verified file/source bytes or supported decoded image; default1MiB/max8MiB. Auto decodes images; source remains separately labeled. Thumbnails remain thumbnails."""
-        return _attachment(service, attachment_id, representation, max_bytes)
+        return _binary(lambda: service.attachment(attachment_id, representation=representation, max_bytes=max_bytes))
+
+    @tool
+    def transcribe_voice(message_id: MessageId) -> CallToolResult:
+        """Transcribe one Chinese voice message locally. Returns untrusted machine-generated text, not audio."""
+        return _invoke(lambda: service.transcribe_voice(message_id))
+
+    @tool
+    def get_voice(message_id: MessageId) -> CallToolResult:
+        """Listen to one type=voice message by ID. Returns WAV audio and duration, without transcription."""
+        return _binary(lambda: service.voice(message_id))
 
     @server.resource('wechat-attachment://content/{attachment_id}/{representation}', mime_type='application/octet-stream')
     def attachment_resource(attachment_id: str, representation: str) -> bytes:

@@ -57,7 +57,7 @@ samples, and it is blocked. Results are best effort until it passes. See
 `prove` in [architecture.md](architecture.md#key-contracts).
 
 **MCP.** Model Context Protocol. An optional frontend through which the bridge
-serves thirteen read-only tools to a client over stdio. The same read operations
+serves fifteen read-only tools to a client over stdio. The same read operations
 are available directly through the CLI. See [mcp.md](mcp.md).
 
 **Opaque ID.** An identifier of the form `<kind>_<64 hex>`, derived by keyed

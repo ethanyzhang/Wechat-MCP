@@ -12,7 +12,10 @@ license-files = ["LICENSE"]
 dependencies = [
     "cryptography>=50.0.2",
     "mcp==2.3.0",
+    "silk-python==0.2.9",
     "pillow>=12.3.0",
+    "pywhispercpp==1.5.1",
+    "numpy>=2",
 ]
 
 [project.scripts]

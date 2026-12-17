@@ -14,7 +14,7 @@ from tests.support.live import factory, import_case, sync_text_index
 from tests.support.images import png
 
 TOOLS = {'status', 'list_moments', 'get_moment', 'list_moment_notifications', 'list_conversations', 'list_contacts', 'get_group', 'search_messages',
-         'get_messages', 'recent_messages', 'get_context', 'list_attachments', 'get_attachment'}
+         'get_messages', 'recent_messages', 'get_context', 'list_attachments', 'get_attachment', 'get_voice', 'transcribe_voice'}
 
 
 async def exercise(client):
