@@ -554,6 +554,17 @@ class QueryRepository:
                 return found, username
         raise BridgeError('message_not_found')
 
+    def voice_data(self, message_id: str) -> bytes:
+        """Look up the original voice bytes only on explicit request."""
+        valid_id(message_id, 'message')
+        with self._source() as adapter:
+            (_, message), username = self._message(adapter, self._people(adapter), message_id)
+            if message.type != 'voice':
+                raise BridgeError('not_voice_message')
+            if message.utc_timestamp is None:
+                raise BridgeError('voice_unavailable')
+            return adapter.voice_data(username, message)
+
     def get_context(self, message_id: str, *, before: int = 10, after: int = 10) -> dict:
         """One message plus at most MAX_CONTEXT_NEIGHBORS neighbors across its conversation's shards; raises invalid_context_limit."""
         valid_id(message_id, 'message')

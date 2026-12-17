@@ -606,6 +606,35 @@ class Wechat41Adapter:
                 results.append({"database": relative, "table": table, "rows": tx.query(statement)})
         return results
 
+    def voice_data(self, username, message):
+        """Resolve a single clip within its chat. Sent clips may still have a zero server ID."""
+        matches = []
+        for db in self.inventory.databases:
+            if not re.fullmatch(r"message/media_[0-9]+\.db", db.relative_path):
+                continue
+            entry = self._keys.get(db.database_id)
+            if entry is None:
+                raise BridgeError("voice_source_unavailable")
+            with open_source(db, entry.raw_key, config=self.config, profile=entry.profile) as reader:
+                schema = inspect_schema(reader)
+                names, voices = schema.table("Name2Id"), schema.table("VoiceInfo")
+                if not (names and names.has_rowid and names.has({"user_name": "TEXT"}) and voices and
+                        voices.has({"chat_name_id": "INTEGER", "create_time": "INTEGER", "local_id": "INTEGER",
+                                    "svr_id": "INTEGER", "voice_data": "BLOB"})):
+                    raise BridgeError("voice_source_unavailable")
+                with reader.transaction() as tx:
+                    rows = tx.query(
+                        "SELECT v.voice_data FROM VoiceInfo v JOIN Name2Id n ON n.rowid=v.chat_name_id "
+                        "WHERE n.user_name=? AND v.local_id=? AND v.create_time=? AND (v.svr_id=0 OR v.svr_id=?) LIMIT 2",
+                        (username, int(message.source.local_id), int(message.source_timestamp),
+                         int(message.source.server_id or 0)))
+            matches.extend(rows)
+            if len(matches) > 1:
+                raise BridgeError("voice_ambiguous")
+        if not matches or not matches[0]["voice_data"]:
+            raise BridgeError("voice_unavailable")
+        return matches[0]["voice_data"]
+
     def shard_names(self, schema):
         """{Name2Id rowid: username} of one shard; message senders refer to these rows."""
         names, cursor = {}, -1

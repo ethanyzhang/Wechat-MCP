@@ -6,6 +6,12 @@ to follow [Semantic Versioning](https://semver.org/) once it reaches 1.0.
 
 ## [Unreleased]
 
+### Added
+
+- List WeChat voice messages with the voice filter and retrieve a local SILK clip as WAV with
+  `get-voice` (CLI) or `get_voice` (MCP). Decoding runs in memory on request.
+- Transcribe a Chinese voice message locally with `transcribe_voice` or `transcribe-voice` and the Whisper model verified or downloaded during installation.
+
 ### Changed
 
 - The adapter no longer gates on the WeChat version or build: any build whose required schema matches is accepted, and a

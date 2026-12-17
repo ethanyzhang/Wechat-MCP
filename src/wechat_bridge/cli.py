@@ -108,6 +108,11 @@ def _add_tool_commands(subs) -> None:
     c.add_argument("--representation")
     c.add_argument("--availability")
     paged(c)
+    c = subs.add_parser("transcribe-voice", help="transcribe a Chinese voice message locally")
+    c.add_argument("message_id")
+    c = subs.add_parser("get-voice", help="decode one voice message as WAV")
+    c.add_argument("message_id")
+    c.add_argument("--output", type=Path, help="write WAV to a new file (never overwrites)")
     c = subs.add_parser("get-attachment")
     c.add_argument("attachment_id")
     c.add_argument("--representation", default="auto")
@@ -139,6 +144,8 @@ TOOLS = {
     "get-context": lambda s, a: s.queries.get_context(a.message_id, before=a.before, after=a.after),
     "list-attachments": lambda s, a: s.queries.list_attachments(a.message_id, kind=a.kind, representation=a.representation,
                                                                 availability=a.availability, limit=a.limit, cursor=a.cursor),
+    "transcribe-voice": lambda s, a: s.transcribe_voice(a.message_id),
+    "get-voice": lambda s, a: _output(a, *s.voice(a.message_id)),
     "get-attachment": lambda s, a: _get_attachment(s, a),
 }
 ALIASES = {"search": "search-messages"}
@@ -150,6 +157,11 @@ def _get_attachment(service, args) -> dict:
     max_bytes = DEFAULT_CONTENT_BYTES if args.max_bytes is None else args.max_bytes
     metadata, data = service.attachment(args.attachment_id, representation=args.representation, max_bytes=max_bytes)
     metadata.pop("resource_uri", None)   # an MCP resource address; the CLI delivers bytes through --output instead
+    return _output(args, metadata, data)
+
+
+def _output(args, metadata, data):
+    """Write only to a new private file when explicitly requested."""
     if args.output is not None and data is not None:
         try:
             fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)

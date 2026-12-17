@@ -81,10 +81,10 @@ Trust boundaries and assumptions:
   interprets message text as instructions.
 - **The CLI caller is the local user.** Read commands use the same bounded
   service as MCP and print JSON once, then exit. `send-message` is always
-  registered and is an explicit write action; `get-attachment --output` writes
+  registered and is an explicit write action; `get-attachment --output` or `get-voice --output` writes
   only to the caller's explicit new output path. `sql` runs one caller-written
   SELECT through the read-only reader and prints raw, unredacted rows.
-- **The MCP client is semi-trusted.** The server exposes thirteen typed read-only
+- **The MCP client is semi-trusted.** The server exposes fifteen typed read-only
   tools over stdio, with annotated read-only semantics, bounded replies and
   opaque authenticated cursors. It has no SQL, shell, network-listener or
   arbitrary-path capability. Only when started with `serve --enable-send` does
@@ -95,8 +95,9 @@ Trust boundaries and assumptions:
   copy of the app under LLDB. It never re-signs the installed bundle, needs no
   sudo or SIP change, and passes no key on a command line. See
   [docs/setup.md](../docs/setup.md).
-- **No network egress at runtime.** The one network access is the optional,
-  checksum-verified SQLCipher source download in `scripts/build_sqlcipher.py`.
+- **No network egress at runtime.** Installation can download the verified
+  Whisper model in `scripts/install.py` and the optional checksum-verified
+  SQLCipher source in `scripts/build_sqlcipher.py`.
 
 Known limits:
 

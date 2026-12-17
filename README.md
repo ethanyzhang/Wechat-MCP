@@ -43,7 +43,7 @@ https://github.com/ethanyzhang/Wechat-MCP.git ~/Wechat-MCP` and read README.md, 
 work through these steps, and tell me the result of each one in one line.
 
 1. Install: run `brew install sqlcipher` if sqlcipher is missing, then
-   `uv sync --locked` inside the folder.
+   `uv run --locked python scripts/install.py` inside the folder. A warning about the optional Whisper model does not block the next step.
 2. Check: run `uv run wechat-bridge doctor`, then `uv run wechat-bridge discover`
    (it creates the configuration file that every later command needs).
    Stop and tell me if
@@ -119,12 +119,14 @@ you open a new Terminal window, run `cd Wechat-MCP` again.
 
 ```sh
 brew install sqlcipher
-uv sync --locked
+uv run --locked python scripts/install.py
 ```
 
-`sqlcipher` is the library that opens WeChat's encrypted databases. `uv sync`
-installs the project's Python code and downloads Python 3.14 when your Mac
-lacks it. Expect a minute or two of output that ends without an error.
+`sqlcipher` is the library that opens WeChat's encrypted databases. The install
+command sets up Python 3.14 and the locked packages, then checks for a local
+Whisper model. It downloads about 190 MB from Hugging Face only when needed
+and verifies the checksum. If it warns about transcription, continue setup.
+Run the same command again later to retry. See [voice setup](docs/mcp.md#offline-chinese-transcription).
 
 ### 3. Check your setup
 
@@ -280,7 +282,7 @@ chats.
 
 ## Privacy and safety
 
-- **Everything runs on your Mac.** The program has no cloud connection and
+- **Everything runs on your Mac.** After installation the bridge runs offline and
   opens no network port. The CLI prints JSON locally; an MCP client talks to the
   server through a local pipe.
 - **Queries do not write to WeChat.** They open WeChat's databases read-only,
@@ -465,7 +467,7 @@ The state directory defaults to `~/Library/Application Support/WechatBridge`
 | `inspect-schema` | Validate the tested build's required column mappings |
 | `setup prepare` / `setup run --plan-id ID` / `setup recover --plan-id ID` | One-time key capture and its recovery |
 | `verify-keys [--manifest PATH]` | Re-authenticate saved keys against each database |
-| `status`, `list-conversations`, `list-contacts`, `get-group`, `search-messages` (alias `search`), `get-messages`, `recent-messages`, `list-moments`, `get-moment`, `list-moment-notifications`, `get-context`, `list-attachments`, `get-attachment` | Thirteen one-shot query commands with the same answers as their MCP tools, read live from WeChat's databases (see [docs/mcp.md](docs/mcp.md#command-line)) |
+| `status`, `list-conversations`, `list-contacts`, `get-group`, `search-messages` (alias `search`), `get-messages`, `recent-messages`, `list-moments`, `get-moment`, `list-moment-notifications`, `get-context`, `list-attachments`, `get-attachment`, `get-voice`, `transcribe-voice` | Fifteen one-shot query commands with the same answers as their MCP tools, read live from WeChat's databases (see [docs/mcp.md](docs/mcp.md#command-line)) |
 | `sql QUERY (--db PATH \| --conversation-id ID)` | One read-only SQL statement on a source database, raw rows (see [docs/mcp.md](docs/mcp.md#raw-sql)) |
 | `send-message --conversation-id ID --recipient-name NAME` | Send the text on stdin, with the same guards as `send_message` |
 | `serve [--enable-send]` | Run the MCP server over stdio; `--enable-send` adds `send_message` (see [docs/mcp.md](docs/mcp.md#sending-explicit-mcp-is-opt-in)) |
@@ -475,12 +477,18 @@ Output is JSON. Exit codes: `0` ok, `2` blocked, not ready, bad arguments
 (`{"error": "invalid_arguments"}`) or any `BridgeError`, `1` proof failed,
 `3` send unconfirmed (never resend), `130` interrupted.
 
+### Voice messages
+
+Use `get_messages` with `type="voice"` to find a message ID. Request audio with
+`get_voice` or Chinese text with `transcribe_voice`. For troubleshooting, see
+[local model setup](docs/mcp.md#offline-chinese-transcription).
+
 ### MCP tools
 
 `status`, `list_conversations`, `list_contacts`, `get_group`,
 `search_messages`, `get_messages`, `recent_messages`, `list_moments`,
 `get_moment`, `list_moment_notifications`, `get_context`, `list_attachments`,
-`get_attachment`. Every tool reads WeChat's databases when it is called.
+`get_attachment`, `get_voice`, `transcribe_voice`. Every tool reads WeChat's databases when it is called.
 Arguments, limits, paging and error codes are in
 [docs/mcp.md](docs/mcp.md). A generic client definition:
 
@@ -500,8 +508,8 @@ Arguments, limits, paging and error codes are in
 Python `>=3.14,<3.15`, uv, and native SQLCipher 4. Homebrew `sqlcipher` is used
 when present; otherwise `scripts/build_sqlcipher.py` builds a checksum-verified
 4.19.0 into `~/.local/share/wechat-bridge/sqlcipher-4.19.0`. That script
-downloads the source once from GitHub and is the sole network access in the
-project.
+downloads the source once from GitHub. The installer separately downloads
+the Whisper model from Hugging Face when needed.
 
 ### Repository layout
 

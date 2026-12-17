@@ -128,11 +128,13 @@ If `pgrep` prints a process, quit the client that started it. Do not run
 
 ## What stays
 
+- The shared Whisper model at `~/.cache/whisper.cpp/ggml-small-q5_1.bin`.
+  Remove it only if no other application needs it.
 - WeChat and its data folder. The bridge never wrote to them, and it never
   modified or re-signed `/Applications/WeChat.app`.
 - Whatever your assistant already received. A model that read messages in an
   earlier session keeps what it saw according to that client's own policy.
-- Files you exported explicitly with `get-attachment --output`; uninstalling
+- Files you exported explicitly with `get-attachment --output` or `get-voice --output`; uninstalling
   does not delete files outside the bridge's own folders.
 - If the keys or identity secret may have leaked, follow
   [SECURITY.md](../.github/SECURITY.md#if-private-material-leaks).

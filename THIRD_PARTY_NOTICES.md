@@ -26,6 +26,12 @@ cffi 2.1.1 (`MIT-0`) and pycparser 3.0 (`BSD-3-Clause`). Their distributions ret
 their own notices. The project wheel includes this file and the full adapted
 capture-helper MIT license.
 
+## Voice decoding
+
+The external [silk-python 0.2.9](https://pypi.org/project/silk-python/0.2.9/)
+distribution supplies the `pysilk` codec. Its package metadata lists BSD.
+The bridge imports it in a local decoder subprocess. No codec source is vendored.
+
 ## MCP runtime
 
 The official Python MCP SDK is locked to `mcp==2.3.0` (`MIT`) and
@@ -44,3 +50,13 @@ retains its own license files and notices.
 `uv.lock` also lists `pywin32` (Windows only) and `httpx2-jsfetch`
 (Emscripten only). Their markers exclude them from a macOS install, so they
 are not part of this project's runtime.
+
+## Local speech recognition
+
+The bridge uses pywhispercpp 1.5.1 (MIT) and NumPy 2.5.5 (BSD-3-Clause AND
+0BSD AND MIT AND Zlib AND CC0-1.0). Additional locked distributions are
+platformdirs 4.15.1 (MIT), requests 2.34.2 (Apache-2.0), tqdm 4.70.2
+(MPL-2.0 AND MIT), certifi 2026.11.20 (MPL-2.0), charset-normalizer 3.5.3
+(MIT) and urllib3 2.8.1 (MIT). License expressions come from package metadata.
+The [quantized Whisper small model](https://huggingface.co/ggerganov/whisper.cpp)
+is installed separately and is not distributed in the bridge wheel.
