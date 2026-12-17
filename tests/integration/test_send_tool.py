@@ -7,6 +7,7 @@ import pytest
 
 from mcp import Client
 
+from tests.integration.test_mcp import TOOLS
 from tests.integration.test_mcp_service import service_case
 from tests.support.live import factory, import_case
 from tests.unit.test_send import Fake
@@ -32,7 +33,8 @@ def test_default_server_has_no_send_tool_and_never_imports_the_send_package(tmp_
                f"    async with Client(create_server(load_config(__import__('pathlib').Path({str(case.config.state_dir)!r})))) as c:\n"
                "        names = {t.name for t in (await c.list_tools()).tools}\n"
                "        status = (await c.call_tool('status', {})).structured_content\n"
-               "    assert 'send_message' not in names and len(names) == 13 and status['read_only'] is True\n"
+               f"    assert names == {TOOLS!r}\n"
+               "    assert 'send_message' not in names and status['read_only'] is True\n"
                "asyncio.run(go())\n"
                "assert not [m for m in sys.modules if m.startswith('wechat_bridge.send')], 'send package imported'\n")
     done = subprocess.run([sys.executable, '-c', program], capture_output=True, text=True)
