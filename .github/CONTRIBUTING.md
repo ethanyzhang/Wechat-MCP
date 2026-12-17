@@ -120,34 +120,14 @@ stable ID); `src/wechat_bridge/setup/`; and adding or upgrading a dependency
   page they return; never re-run setup or touch the WeChat process at query
   time.
 
-## Adding support for a new WeChat build
+## A new WeChat build
 
-Production rejects any build not in `SUPPORTED_BUILDS` (fail closed). Support
-depends on a build number plus explicit required column mappings and identity
-constraints, in `src/wechat_bridge/adapters/wechat_4_1.py` (`select_adapter`).
-One adapter exists today, for the 4.1.15 line. A different major format needs a
-new adapter module, which is a design change to discuss first.
-
-1. **Collect evidence with ordinary reads only**, on your own account:
-   `uv run wechat-bridge doctor` (build number), `verify-keys` (saved keys
-   still open the databases) and `inspect-schema`. Compare table, column,
-   declared-type and primary-key structure against the tested build. See the
-   build 270135 entry in [docs/compatibility.md](../docs/compatibility.md) for the
-   level of evidence expected.
-2. **Schema identical:** add the build to `SUPPORTED_BUILDS`, bump
-   `ADAPTER_VERSION`, update the module docstring, and add or extend a test that
-   covers selecting the adapter for the new build.
-3. **Schema differs:** add the new required mappings and hand-authored synthetic
-   schemas under `tests/support/`; do not copy a real schema dump that embeds
-   your data. Unknown interpreted columns report `partial`; missing mandatory
-   mappings must reject.
-4. **State what was and was not re-checked** (media formats, message types,
-   key-capture setup) in `docs/compatibility.md`, as the 270135 entry does.
-5. Do not paste live output, hashes of private files, identifiers or paths into
-   the PR. Redacted aggregates (counts, "identical"/"differs") are fine.
-
-Maintainers may confirm results on their own account before merging. Evidence
-that includes private material is not acceptable.
+There is no build allowlist. A new build works when the required column mappings
+and identity constraints in `src/wechat_bridge/adapters/wechat_4_1.py`
+(`select_adapter`) still match; otherwise it is `unsupported_schema`. For a
+changed schema, add the new mappings and hand-authored synthetic schemas under
+`tests/support/`; do not copy a real schema dump that embeds your data, and do
+not paste live output, hashes of private files, identifiers or paths into the PR.
 
 ## Branches, commits and pull requests
 

@@ -3,8 +3,8 @@
 Setup captures WeChat's per-database SQLCipher keys once and saves them in the
 private state directory. Every ordinary read afterwards uses the saved keys.
 
-Supported environment: macOS on Apple silicon (arm64), WeChat 4.1.15 builds
-270102 and 270135, 4.2.0 build 270390, or 4.2.1 builds 270601 and 270604 (`SUPPORTED_VERSIONS` in `src/wechat_bridge/adapters/wechat_4_1.py`).
+Supported environment: macOS on Apple silicon (arm64), and a WeChat build whose database
+schema the adapter accepts (builds checked so far are in [compatibility.md](compatibility.md)).
 The number of required databases is four fixed databases plus one per message
 shard, so it differs between accounts (see [compatibility.md](compatibility.md)).
 
@@ -28,7 +28,6 @@ shard, so it differs between accounts (see [compatibility.md](compatibility.md))
 | `wechat-bridge verify-keys` exits 0 with `"ready": true` | Do not run setup. Go to [After setup](#after-setup). |
 | `setup_required` (no `keys.json`) | Run setup. |
 | `key_coverage_incomplete` or `verify-keys` exits 2 | Run `verify-keys` once more. If a required database still has no verified key (WeChat created a new message shard, for example), run setup. |
-| `unsupported_build` | Do not run setup. The installed build is not supported yet. Setup cannot fix this. |
 
 ## Prerequisites
 
@@ -54,8 +53,7 @@ Run every command from the repository root.
 
    `doctor` prints one JSON object with `python_version`, `architecture`,
    `sqlcipher_available`, `configured`, `wechat_version` and `wechat_build`.
-   Continue only when `sqlcipher_available` is `true`, `wechat_version` is
-   `4.1.15` and `wechat_build` is `270102` or `270135`, `4.2.0` and `270390`, or `4.2.1` and `270601` or `270604`.
+   Continue only when `sqlcipher_available` is `true`.
 
 2. Discover the account and create the configuration.
 
@@ -259,7 +257,6 @@ capture starts. Once `setup run` has started copying, a failure appears as a
 | `setup_busy` | `setup run`, `recover` | Another setup or recovery process holds the lock. Wait for it to finish. |
 | `setup_recovery_required` | `setup run` | An earlier plan is unrecovered. Run `setup recover --plan-id <that plan>` first. |
 | `setup_copy_exists`, `invalid_setup_copy` | `setup run` (status) | The plan directory already holds a copy. Run `setup recover` for that plan, then `prepare` again. |
-| `unsupported_build` | `search`, `inspect-schema`, any MCP tool | See [When to run setup](#when-to-run-setup). Do not retry setup. |
 | `status: partial_coverage` | `setup run` | Some required databases lack a verified key. Existing keys stay. Run `verify-keys`, then `setup prepare` and `setup run` once more. If it repeats, stop and report. |
 | `status: capture_timeout` | `setup run` | 150 s passed with no keys. Ask the person to confirm any login prompt in the WeChat window. Prepare and run again. |
 | `status: capture_process_ended` | `setup run` | The copy exited or crashed before it yielded keys. Prepare and run again once. If it repeats, stop and report. |
@@ -306,5 +303,5 @@ An unrecovered plan blocks new plans (`setup_recovery_required`). The
    Do not report the connection as working until that call succeeds.
 
 Do not run setup again while `verify-keys` passes. A WeChat update that keeps
-the same build number and schema does not need it. A new build needs
-`unsupported_build` to clear first (see [compatibility.md](compatibility.md)).
+the same build number and schema does not need it. See
+[compatibility.md](compatibility.md) for the builds checked so far.

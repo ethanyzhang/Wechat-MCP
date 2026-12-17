@@ -26,12 +26,6 @@ from .schema import SchemaDescriptor, MSG_TABLE, inspect_schema
 from .wire import parse_fields
 
 ADAPTER_VERSION = "wechat-4.1.15-270102-270135-v5"
-# 270135 (auto-update, 14 Oct 2026) was accepted on evidence that every required
-# table and column is identical to 270102; see docs/compatibility.md.
-# WeChat version -> builds whose required schemas this adapter was checked against (270390 is 4.2.0, 270601 and 270604 are 4.2.1).
-SUPPORTED_VERSIONS = {"4.1.15": frozenset({"270102", "270135"}), "4.2.0": frozenset({"270390"}),
-                      "4.2.1": frozenset({"270601", "270604"})}
-SUPPORTED_BUILDS = frozenset().union(*SUPPORTED_VERSIONS.values())
 INFO_PLIST = Path("/Applications/WeChat.app/Contents/Info.plist")
 CONTACT = {"id": "INTEGER", "username": "TEXT", "nick_name": "TEXT", "remark": "TEXT"}
 ROOM = {"id": "INTEGER", "username": "TEXT", "owner": "TEXT", "ext_buffer": "BLOB"}
@@ -111,13 +105,11 @@ def session_activity(row, columns):
 
 
 def select_adapter(build: str, schemas: tuple[SchemaDescriptor, ...]):
-    """Bind an adapter to a supported build after checking every required table, column and rowid alias.
+    """Bind an adapter after checking every required table, column and rowid alias, whatever the WeChat build.
 
     Unknown extra columns set parse_status to partial and are never dropped silently.
-    Raises unsupported_build or unsupported_schema.
+    Raises unsupported_schema.
     """
-    if build not in SUPPORTED_BUILDS:
-        raise BridgeError("unsupported_build")
     by_path = {s.relative_path: s for s in schemas}
     expected = {"contact/contact.db": {"contact": CONTACT, "chat_room": ROOM},
                 "session/session.db": {"SessionTable": {"username": "TEXT", "type": "INTEGER"}},
@@ -164,15 +156,13 @@ def select_adapter(build: str, schemas: tuple[SchemaDescriptor, ...]):
 def open_adapter(config: Config, *, build: str | None = None):
     """Discover, verify the saved keys and return a bound adapter; never runs setup or touches WeChat.
 
-    Raises setup_required, key_coverage_incomplete, unsupported_build or source_version_unavailable.
+    Raises setup_required, key_coverage_incomplete or source_version_unavailable.
     """
     if build is None:
         try:
             with INFO_PLIST.open("rb") as stream:
                 info = plistlib.load(stream)
             build = info.get("CFBundleVersion")
-            if build not in SUPPORTED_VERSIONS.get(info.get("CFBundleShortVersionString"), ()):
-                raise BridgeError("unsupported_build")
         except (OSError, plistlib.InvalidFileException):
             raise BridgeError("source_version_unavailable") from None
     inventory = discover(config)

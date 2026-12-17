@@ -10,16 +10,15 @@ cloud service. Sending text is a separate explicit operation: the CLI always
 provides `send-message`, while the MCP server exposes `send_message` only with
 `serve --enable-send`. The bridge itself opens no network listener.
 
-> **Status: experimental.** It works on WeChat 4.1.15 (builds 270102 and
-> 270135), 4.2.0 (build 270390) and 4.2.1 (builds 270601 and 270604) on macOS 27 with an Apple silicon Mac. Other WeChat versions are
-> refused. See [Current capabilities](#current-capabilities).
+> **Status: experimental.** It has been checked on WeChat 4.1.15, 4.2.0 and 4.2.1 on macOS 27 with an Apple silicon Mac. Other builds
+> work as long as the database layout matches. See [Current capabilities](#current-capabilities).
 
 ## Requirements
 
 | You need | How to check |
 | --- | --- |
 | A Mac with Apple silicon, running macOS 27 | Apple menu > About This Mac |
-| WeChat for Mac, version 4.1.15, 4.2.0 or 4.2.1, signed in | Open WeChat; run `defaults read /Applications/WeChat.app/Contents/Info.plist CFBundleVersion` and look for `270102` or `270135` (4.1.15), `270390` (4.2.0), or `270601` or `270604` (4.2.1) |
+| WeChat for Mac, signed in | Open WeChat |
 | An MCP client such as Claude Code or Codex (**optional**, only for assistant integration) | `claude --version` or `codex --version` |
 | uv (installs and runs the Python code) | `uv --version`. To install: `brew install uv` |
 | Homebrew (a Mac package installer) | `brew --version`. Install from https://brew.sh |
@@ -47,7 +46,7 @@ work through these steps, and tell me the result of each one in one line.
    `uv sync --locked` inside the folder.
 2. Check: run `uv run wechat-bridge doctor`, then `uv run wechat-bridge discover`
    (it creates the configuration file that every later command needs).
-   Stop and tell me if the WeChat build is not 270102, 270135, 270390, 270601 or 270604, or if
+   Stop and tell me if
    discover finds more than one account.
 3. Keys: run `uv run wechat-bridge verify-keys`. If it reports verified keys,
    skip step 4.
@@ -134,7 +133,7 @@ uv run wechat-bridge doctor
 ```
 
 You should see one line of text with `"sqlcipher_available": true` and
-`"wechat_build": "270102"`, `"270135"`, `"270390"`, `"270601"` or `"270604"`.
+your `"wechat_build"` number.
 
 - `sqlcipher_available` is `false`: rerun `brew install sqlcipher`. If you
   installed it another way, see [Troubleshooting](#troubleshooting).
@@ -371,7 +370,7 @@ WeChat.
 | --- | --- |
 | `"sqlcipher_available": false` in `doctor` output | Run `brew install sqlcipher`, then `doctor` again. Without Homebrew, run `uv run python scripts/build_sqlcipher.py` (needs `brew install openssl@3`) |
 | Error `invalid_private_state` | The configuration file is missing. Run `uv run wechat-bridge discover` first. It creates `config.json`, and every command except `doctor` and `discover` needs it |
-| Error `unsupported_build` from `search`, `inspect-schema` or a `wechat_bridge` tool | Your WeChat version is not supported yet. Do not downgrade. Wait for a project update. `verify-keys` does not check the build |
+| Error `unsupported_schema` | The database layout differs from what the adapter expects. Wait for a project update. Do not downgrade |
 | Error `setup_prerequisites_missing` from `setup prepare` | This Mac is not Apple silicon, or the command is running as root. Run it as your normal user on an Apple silicon Mac |
 | Error `setup_command_failed` from `setup prepare` | A system tool failed, most often because the Apple developer tools (which provide the `lldb` debugger) are missing. Run `xcode-select --install`, then `setup prepare` again |
 | Error `client_exit_required` | WeChat is still running. Quit it (check the menu bar and Dock), then rerun `setup run` |
@@ -386,7 +385,7 @@ WeChat.
 | Error `text_index_unavailable` from a search | WeChat's own text index (`message/message_fts.db`) cannot be read. Run `verify-keys`, and ask the assistant for `status`. Other tools still work |
 | Assistant says it has no `wechat_bridge` tools | Run `claude mcp list` or `codex mcp list`, and start a new session |
 | A new message shows in the chat but not in search results | Search uses WeChat's own text index, which can trail the chat briefly. Ask for the conversation's messages instead, or search again later |
-| WeChat updated and nothing works | A new build changes what is supported. Run `doctor`, then see `unsupported_build` above |
+| WeChat updated and nothing works | Run `doctor`, then `inspect-schema`; see `unsupported_schema` above |
 
 [docs/troubleshooting.md](docs/troubleshooting.md) covers more codes. To remove the
 bridge, see [docs/uninstall.md](docs/uninstall.md).

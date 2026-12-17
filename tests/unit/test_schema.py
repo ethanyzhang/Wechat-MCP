@@ -4,24 +4,10 @@ from tests.support.encrypted import Engine, KEY
 from wechat_bridge.core.errors import BridgeError
 
 
-def test_untested_build_is_explicitly_unsupported(tmp_path):
-    from wechat_bridge.adapters.wechat_4_1 import open_adapter
-    cfg = account_case(tmp_path)
-    with pytest.raises(BridgeError, match="unsupported_build"):
-        open_adapter(cfg, build="270103")
-
-
-@pytest.mark.parametrize("build", ["270102", "270135"])
-def test_schema_identical_builds_are_supported(tmp_path, build):
+@pytest.mark.parametrize("build", ["270102", "270691", "999999"])
+def test_any_build_with_matching_schema_is_accepted(tmp_path, build):
     from wechat_bridge.adapters.wechat_4_1 import open_adapter
     assert open_adapter(account_case(tmp_path), build=build).build == build
-
-
-@pytest.mark.parametrize("build", ["270101", "270134", "270136", "", "270102 "])
-def test_neighbouring_builds_stay_unsupported(tmp_path, build):
-    from wechat_bridge.adapters.wechat_4_1 import open_adapter
-    with pytest.raises(BridgeError, match="unsupported_build"):
-        open_adapter(account_case(tmp_path), build=build)
 
 
 def test_required_mapping_missing_is_not_empty_success(tmp_path):
@@ -122,31 +108,9 @@ def test_mismatched_verified_entry_cannot_shadow_another_databases_key(tmp_path)
     assert adapter._keys[contact.database_id].relative_path == "contact/contact.db"
 
 
-@pytest.mark.parametrize("build,ok", [("270135", True), ("270136", False)])
-def test_installed_build_gates_live_adapter(tmp_path, monkeypatch, build, ok):
+def test_installed_build_is_recorded_without_gating(tmp_path, monkeypatch):
     from tests.support.proof import installed_build
     from wechat_bridge.adapters.wechat_4_1 import open_adapter
     cfg = account_case(tmp_path)
-    installed_build(monkeypatch, tmp_path, build)
-    if ok:
-        assert open_adapter(cfg).build == build
-    else:
-        with pytest.raises(BridgeError, match="unsupported_build"):
-            open_adapter(cfg)
-
-
-@pytest.mark.parametrize("version,build,ok", [("4.1.15", "270102", True), ("4.1.15", "270135", True), ("4.2.0", "270390", True),
-                                              ("4.2.1", "270601", True), ("4.2.1", "270604", True), ("4.1.15", "270390", False), ("4.2.0", "270102", False),
-                                              ("4.3.0", "270390", False), ("4.2.0", "270601", False), ("4.2.1", "270390", False)])
-def test_installed_version_and_build_must_be_a_supported_pair(tmp_path, monkeypatch, version, build, ok):
-    import plistlib
-    from wechat_bridge.adapters import wechat_4_1
-    plist = tmp_path / "Info.plist"
-    plist.write_bytes(plistlib.dumps({"CFBundleShortVersionString": version, "CFBundleVersion": build}))
-    monkeypatch.setattr(wechat_4_1, "INFO_PLIST", plist)
-    cfg = account_case(tmp_path / "acct")
-    if ok:
-        assert wechat_4_1.open_adapter(cfg).build == build
-    else:
-        with pytest.raises(BridgeError, match="unsupported_build"):
-            wechat_4_1.open_adapter(cfg)
+    installed_build(monkeypatch, tmp_path, "270691")
+    assert open_adapter(cfg).build == "270691"

@@ -1,9 +1,7 @@
 # Compatibility and observed coverage
 
-The adapter supports one tested environment and an explicit list of builds.
-Production rejects any other installed build with `unsupported_build`. A new
-build needs new evidence, plus fixtures and an adapter change when its schema
-differs.
+The adapter is not gated on the WeChat version or build. Any build whose schema
+matches is accepted; the builds below are the ones that were checked.
 
 ## Tested environment
 
@@ -16,16 +14,12 @@ differs.
 | MCP SDK | `mcp==2.3.0` (pinned) |
 | Image runtime | Pillow 12.3.0, cryptography 50.0.2 (locked) |
 
-`select_adapter` (`src/wechat_bridge/adapters/wechat_4_1.py`) gates support in
-three steps:
+`select_adapter` (`src/wechat_bridge/adapters/wechat_4_1.py`) checks:
 
-1. The installed app's `CFBundleShortVersionString` and `CFBundleVersion` must be
-   a pair in `SUPPORTED_VERSIONS` (`4.1.15` with `270102` or `270135`; `4.2.0`
-   with `270390`; `4.2.1` with `270601` or `270604`). Otherwise the adapter raises `unsupported_build`.
-2. The required tables and columns must match the explicit mappings, and the
+1. The required tables and columns must match the explicit mappings, and the
    rowid and primary-key identity constraints must hold. Otherwise the adapter
    raises `unsupported_schema`.
-3. Columns the adapter does not interpret report `partial` instead of
+2. Columns the adapter does not interpret report `partial` instead of
    rejecting.
 
 The gate stops short of a literal account-wide schema fingerprint, because
