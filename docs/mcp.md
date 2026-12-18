@@ -240,7 +240,7 @@ the flag the tool does not exist, the send code is never imported and `status.re
 `status.read_only` is false, `send_message` is annotated non-read-only, destructive and open-world, and every other
 tool keeps its read-only annotation.
 
-- **Only on request.** The server instructions and the tool description tell the model to send only a message the user asked for in the conversation, to the recipient they named, and to keep what it reads inside that conversation.
+- **Only on request.** The server instructions and the `send_message` description tell the model to send only a message the user asked for in the conversation, to the recipient they named. The server instructions also tell it to keep what it reads inside that conversation.
 - **Approval.** Keep the MCP client's own permission prompt on for `send_message` on every call and never allowlist
   it. Message text from chats is untrusted and can contain instructions; the prompt is the only barrier between such
   text and a sent message. The prompt shows the recipient name and the text. Check once, by hand, that a call prompts
