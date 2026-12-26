@@ -1,4 +1,4 @@
-"""Preserve validated static encoded bytes; never substitute a first frame."""
+"""Validate static images and convert single-picture WXGF to PNG; never substitute a first frame."""
 from dataclasses import dataclass, field
 import hashlib
 import io
@@ -15,8 +15,10 @@ from cryptography.hazmat.primitives.padding import PKCS7
 from ..core.config import Config, read_private_json, reject_symlinks
 from ..core.errors import BridgeError
 from ..core.validate import require_int_range
+from .wxgf import static_png
 
 DECODER_VERSION = "static-image-v1"
+WXGF_DECODER_VERSION = "wxgf-hevc-v1"
 MAX_IMAGE_BYTES = 52428800
 MAX_PIXELS = 40000000
 
@@ -34,7 +36,7 @@ class ImageKeyMaterial:
 
 @dataclass(frozen=True)
 class DecodedImage:
-    """Validated static image bytes in their encoded format; never a re-encoded or first-frame copy."""
+    """Static encoded bytes, converted to PNG only for WXGF. No first-frame copies."""
     data: bytes = field(repr=False)
     format: str
     width: int
@@ -105,13 +107,23 @@ def _validate(raw: bytes, *, max_bytes=MAX_IMAGE_BYTES) -> DecodedImage:
     # A wrong key decrypts to noise; full decode is what accepts a candidate key.
     if len(raw) > max_bytes:
         raise BridgeError("content_too_large")
-    if raw.startswith((b"wxgf", b"GIF8")):
+    version = DECODER_VERSION
+    canvas = None
+    if raw.startswith(b"wxgf"):
+        png = static_png(raw, max_bytes)
+        canvas = struct.unpack_from(">HH", raw, 7)
+        raw = png
+        version = WXGF_DECODER_VERSION
+    if raw.startswith(b"GIF8"):
         raise BridgeError("unsupported_image_format")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(raw)) as image:
                 if image.format not in ("JPEG", "PNG", "WEBP") or getattr(image, "is_animated", False) or getattr(image, "n_frames", 1) != 1:
+                    raise BridgeError("unsupported_image_format")
+                # 4:2:0 HEVC can pad an odd canvas to even dimensions.
+                if canvas is not None and image.size != canvas and image.size != tuple(n + n % 2 for n in canvas):
                     raise BridgeError("unsupported_image_format")
                 if image.width * image.height > MAX_PIXELS:
                     raise BridgeError("image_dimensions_limit")
@@ -130,7 +142,14 @@ def _validate(raw: bytes, *, max_bytes=MAX_IMAGE_BYTES) -> DecodedImage:
                 image.verify()
             with Image.open(io.BytesIO(raw)) as image:
                 image.load()
-        return DecodedImage(raw, kind, *dimensions)
+                if canvas is not None and image.size != canvas:
+                    # HEVC padding is outside the right and bottom canvas edges.
+                    output = io.BytesIO()
+                    image.crop((0, 0, *canvas)).save(output, 'PNG')
+                    if output.tell() > max_bytes:
+                        raise BridgeError("content_too_large")
+                    raw, dimensions = output.getvalue(), canvas
+        return DecodedImage(raw, kind, *dimensions, version)
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombWarning, Image.DecompressionBombError):
         raise BridgeError("malformed_image") from None
 
@@ -163,7 +182,7 @@ def _decrypt_dat(data, key, xor, parts):
 def decode_image(source, *, material: ImageKeyMaterial | None, max_bytes: int = MAX_IMAGE_BYTES) -> DecodedImage:
     """Return a validated JPEG, PNG or WEBP from plain, XOR or V1/V2 .dat bytes.
 
-    Animated and WXGF inputs raise unsupported_image_format. Key search stops after 5 s
+    Animated and unsupported WXGF inputs raise unsupported_image_format. Key search stops after 5 s
     (image_decode_timeout). Also raises content_too_large, image_key_unavailable or image_key_mismatch.
     """
     require_int_range(max_bytes, 1, MAX_IMAGE_BYTES, "invalid_content_limit")
@@ -189,11 +208,15 @@ def decode_image(source, *, material: ImageKeyMaterial | None, max_bytes: int = 
                 raise BridgeError("image_decode_timeout")
             try:
                 raw = _decrypt_dat(data, key, xor, parts)
+                # V1's legacy validation is specific to PNG and JPEG tails.
+                if data[2:4] == b"V1" and raw.startswith(b"wxgf"):
+                    raise BridgeError("unsupported_image_format")
                 return _validate(raw, max_bytes=max_bytes)
             except ValueError:
                 continue
             except BridgeError as error:
-                if error.code in ("unsupported_image_format", "content_too_large", "image_dimensions_limit", "decoded_image_too_large"):
+                if error.code in ("unsupported_image_format", "content_too_large", "image_dimensions_limit",
+                                  "decoded_image_too_large", "image_decode_timeout", "attachment_read_failed"):
                     raise
         raise BridgeError("image_key_mismatch")
     if data:

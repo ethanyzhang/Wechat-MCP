@@ -32,3 +32,14 @@ def corrupt_png():
             raw[offset + 8 + size] ^= 1; return bytes(raw)
         offset += 12 + size
     raise AssertionError('fixture has no IDAT')
+
+
+def wxgf():
+    """One 64x64 red still. HEVC parameter sets and IDR generated with CIContext.heifRepresentation."""
+    stream = bytes.fromhex(
+        '00000001 40010c01ffff037000000300b0000003000003001e7024'
+        '00000001 420101037000000300b0000003000003001ea0142041c18f887b9165537010d06008'
+        '00000001 4401c06172c8445364'
+        '000001 2801afa2fa46c57fff14fbffefd2721ec1ed8cf7113fff9851bffa7f5fffc0d54fe9ffd03e6e070998e2a8fc')
+    header = b'wxgf' + struct.pack('>BHHHHBHB', 17, 2, 64, 64, 0, 0, 0, 0)
+    return header + bytes(9) + struct.pack('>I', len(stream)) + stream

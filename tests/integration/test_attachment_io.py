@@ -106,3 +106,23 @@ def test_ordinary_file_overflow_is_explicit(tmp_path):
     with path.open('wb') as stream: stream.truncate(209715201)
     with pytest.raises(BridgeError,match='content_too_large'):
         resolve_attachment(replace(ref('msg/file/huge.bin'),expected_size=None,expected_digest=None),cfg)
+
+
+def test_missing_wxgf_helper_reports_read_failure_without_leaking_paths(tmp_path, monkeypatch):
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import wxgf as decoder
+    from wechat_bridge.attachments.models import AttachmentRef
+    from wechat_bridge.attachments.resolver import resolve_attachment
+    cfg = account_case(tmp_path)
+    relative = 'msg/attach/still.dat'
+    (cfg.account_root / relative).write_bytes(wxgf())
+    image = AttachmentRef('attachment_test', 'message_test', 'image', relative, mapping_provenance='resource_layout')
+
+    def fail(*args, **kwargs):
+        raise FileNotFoundError('unavailable decoder')
+
+    monkeypatch.setattr(decoder.subprocess, 'run', fail)
+    with resolve_attachment(image, cfg) as result:
+        assert result.availability == 'read_failed'
+        assert result.diagnostic_code == 'attachment_read_failed'
+        assert result.decoded is None and result.handle is None

@@ -413,8 +413,9 @@ text.
 
 Limits to expect:
 
-- Newer image originals use WeChat's WXGF format. The bridge cannot decode
-  them yet and returns the raw file with a label.
+- Some originals use WXGF. The bridge converts [supported stills](docs/compatibility.md#static-wxgf)
+  to full-size PNG images. See [attachment delivery](docs/mcp.md#attachment-delivery)
+  for selecting an HD copy or retrieving the original file bytes.
 - A file or image that never downloaded to this Mac is not available.
 - Messages that exist on your phone alone are not available.
 - Each attachment transfer stops at 8 MiB.

@@ -67,8 +67,8 @@ class ToolService:
                                     'context_neighbors': MAX_CONTEXT_NEIGHBORS, 'query_characters': MAX_QUERY_CHARACTERS,
                                     'default_content_bytes': DEFAULT_CONTENT_BYTES,
                                     'maximum_content_bytes': MAX_CONTENT_BYTES},
-                         'image_decoding': {'supported': ['JPEG', 'PNG', 'WEBP', 'legacy_XOR', 'V1_DAT', 'V2_DAT'],
-                                            'unsupported': ['animated', 'WXGF', 'HEVC']}}
+                         'image_decoding': {'supported': ['JPEG', 'PNG', 'WEBP', 'legacy_XOR', 'V1_DAT', 'V2_DAT', 'static_WXGF_HEVC'],
+                                            'unsupported': ['animated', 'other_WXGF', 'raw_HEVC']}}
 
     def voice(self, message_id: str) -> tuple[dict, bytes]:
         """Decode a voice message for explicit audio retrieval."""

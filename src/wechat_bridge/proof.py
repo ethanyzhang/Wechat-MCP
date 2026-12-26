@@ -10,7 +10,7 @@ import uuid
 from .adapters.models import SourceRef
 from .adapters.messages import decode_message
 from .adapters.wechat_4_1 import open_adapter
-from .attachments.images import DECODER_VERSION
+from .attachments.images import DECODER_VERSION, WXGF_DECODER_VERSION
 from .attachments.resolver import resolve_attachment
 from .core.config import read_private_json, write_private_json
 from .core.errors import BridgeError
@@ -159,7 +159,7 @@ def _valid_expected(name, expected):
     return digest("source_sha256") and type(expected["size"]) is int and expected["size"] >= 0
 
 
-def _check_sample(adapter, name, sample):
+def _check_sample(adapter, name, sample, versions):
     expected = sample.get("expected", {})
     if not isinstance(expected, dict) or any(key not in expected for key in REQUIRED[name]):
         return ProofCheck("blocked", ("expected_values_missing",))
@@ -216,6 +216,9 @@ def _check_sample(adapter, name, sample):
                 if name == "original_image":
                     if refs[0].kind != "image" or result.decoded is None:
                         return ProofCheck("failed", ("selected_attachment_kind_mismatch",), evidence)
+                    versions["decoder"] = result.decoded.decoder_version
+                    if result.decoded.decoder_version == WXGF_DECODER_VERSION:
+                        versions["macos"] = platform.mac_ver()[0]
                     observed = {"decoded_sha256": result.decoded_sha256, "width": result.decoded.width, "height": result.decoded.height}
                 else:
                     if refs[0].kind != "file":
@@ -259,7 +262,7 @@ def run_proof(config, selection: ProofSelection) -> ProofReport:
         for name in SAMPLES:
             sample = selection.samples.get(name)
             try:
-                checks[name] = _check_sample(adapter, name, sample) if isinstance(sample, dict) else ProofCheck("blocked", ("selected_sample_missing",))
+                checks[name] = _check_sample(adapter, name, sample, versions) if isinstance(sample, dict) else ProofCheck("blocked", ("selected_sample_missing",))
             except BridgeError as error:
                 failed = error.code in ("selected_identity_conflicting", "attachment_identity_mismatch")
                 checks[name] = ProofCheck("failed" if failed else "blocked", (error.code,))

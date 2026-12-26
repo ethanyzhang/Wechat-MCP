@@ -156,7 +156,7 @@ def resolve_attachment(ref, config, *, decode=True, max_source_bytes=None):
         if error.code == "content_too_large":
             raise
         result.availability = ("identity_mismatch" if error.code in ("attachment_path_invalid", "attachment_identity_mismatch")
-                               else "read_failed" if error.code == "source_changed" else "unsupported_format")
+                               else "read_failed" if error.code in ("source_changed", "attachment_read_failed") else "unsupported_format")
         result.diagnostic_code = error.code
         result.decoded = None; result.decoded_sha256 = None
     finally:

@@ -103,6 +103,5 @@ SQLCipher merges it on read, and the bridge never merges pages itself. See
 kept under `setup/<plan-id>/` as a recovery artifact. See
 [uninstall.md](uninstall.md).
 
-**WXGF.** WeChat's newer proprietary image container. The bridge cannot decode
-it and returns the raw file with a label. See
-[compatibility.md](compatibility.md).
+**WXGF.** A proprietary WeChat image container. See the
+[supported static layout](compatibility.md#static-wxgf).
