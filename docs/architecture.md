@@ -183,7 +183,8 @@ holder leaves no stale lock.
 - **Attachments:** files ≤ 200 MiB; images ≤ 50 MiB encoded/decoded and ≤ 40 M
   pixels. For [static WXGF](compatibility.md#static-wxgf), a Swift child
   process runs VideoToolbox and Core Image through pipes with a ten-second
-  timeout. It checks the coded pixel budget before decoding. Pillow validates
+  decode timeout. The parent allows 310 seconds total including cold Swift
+  startup. The child checks the pixel budget before decoding. Pillow validates
   the resulting PNG. A thumbnail never stands in for an original, and a first
   frame is never labeled an original. Media key material
   is derived only from documented app-data locations or an owner-only
@@ -194,7 +195,10 @@ holder leaves no stale lock.
   each with explicit expected values; message samples pin conversation and
   database/table/local-row identity. Only `expectation_basis: user_confirmed`
   (set after independent confirmation) can pass; missing checks and
-  automatically selected expectations cannot. Production JSON cannot assert
+  automatically selected expectations cannot. WXGF checks use the system
+  encoder's PNG hash and record the macOS version. If it changes after an OS
+  update, compare the image independently before reconfirming the expectation.
+  Production JSON cannot assert
   `synthetic_fixture` ground truth or override the detected build. Detailed
   evidence goes to private `proofs/`; the public report omits sample content,
   identifiers, hashes and paths.

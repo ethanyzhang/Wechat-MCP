@@ -53,12 +53,11 @@ setup capture. A future setup on this build needs its own revalidation.
 
 ### Static WXGF
 
-The decoder accepts one length-prefixed HEVC stream in a single-frame WXGF
+The decoder accepts plain or V2 DAT input with one length-prefixed HEVC stream in a single-frame WXGF
 image, with one set of video, sequence and picture parameters, an optional
-prefix SEI and a single IDR slice. The PNG preserves the entire decoded raster,
-including any padding that rounds odd dimensions up to even numbers.
-Multiple frames, separate masks and
-unsupported layouts return `unsupported_image_format`. The bridge never
+prefix SEI and a single IDR slice. The PNG matches the declared canvas.
+The decoder removes only the extra right column or bottom row added for even dimensions.
+V1 DAT carrying WXGF, multiple frames, separate masks and unsupported layouts return `unsupported_image_format`. The bridge never
 substitutes a first frame. See [attachment delivery](mcp.md#attachment-delivery).
 
 ## Observations from live runs

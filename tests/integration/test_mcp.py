@@ -221,4 +221,5 @@ def test_static_wxgf_delivers_full_size_original_and_separate_source(tmp_path):
     from wechat_bridge.proof import run_proof
     report = run_proof(case.config, case.selection)
     assert report.versions['decoder'] == 'wxgf-hevc-v1'
+    assert report.versions['macos']
     assert report.checks['original_image'].status == 'failed'

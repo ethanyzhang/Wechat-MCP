@@ -10,7 +10,7 @@ import uuid
 from .adapters.models import SourceRef
 from .adapters.messages import decode_message
 from .adapters.wechat_4_1 import open_adapter
-from .attachments.images import DECODER_VERSION
+from .attachments.images import DECODER_VERSION, WXGF_DECODER_VERSION
 from .attachments.resolver import resolve_attachment
 from .core.config import read_private_json, write_private_json
 from .core.errors import BridgeError
@@ -217,6 +217,8 @@ def _check_sample(adapter, name, sample, versions):
                     if refs[0].kind != "image" or result.decoded is None:
                         return ProofCheck("failed", ("selected_attachment_kind_mismatch",), evidence)
                     versions["decoder"] = result.decoded.decoder_version
+                    if result.decoded.decoder_version == WXGF_DECODER_VERSION:
+                        versions["macos"] = platform.mac_ver()[0]
                     observed = {"decoded_sha256": result.decoded_sha256, "width": result.decoded.width, "height": result.decoded.height}
                 else:
                     if refs[0].kind != "file":

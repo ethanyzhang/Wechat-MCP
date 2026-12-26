@@ -216,7 +216,9 @@ implemented.
   `representation`, `width` and `height` on the response.
 - [Supported WXGF stills](compatibility.md#static-wxgf) arrive as full-size
   sRGB PNG images with `decoder_version="wxgf-hevc-v1"`. If the PNG exceeds
-  the default limit, retry with `max_bytes=8388608`.
+  the default limit, retry with `max_bytes=8388608`. If the PNG still exceeds
+  the limit, the bridge cannot deliver it. Try another copy or request
+  `source` if the stored file fits.
 - `representation="source"` returns the exact stored bytes, which may be a
   DAT container. For a photo sent as an ordinary file, list `kind="file"`
   and use that file's ID with `source` to retrieve it unchanged.

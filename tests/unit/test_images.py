@@ -1,4 +1,5 @@
 import io
+import signal
 import struct
 import pytest
 from wechat_bridge.core.errors import BridgeError
@@ -100,27 +101,30 @@ def test_wxgf_decode_timeout_fails_closed(monkeypatch):
     from wechat_bridge.attachments.images import decode_image
 
     def timeout(command, **kwargs):
-        assert kwargs['timeout'] == 10
+        assert kwargs['timeout'] == 310
         raise decoder.subprocess.TimeoutExpired(command, kwargs['timeout'])
 
     monkeypatch.setattr(decoder.subprocess, 'run', timeout)
-    with pytest.raises(BridgeError, match='unsupported_image_format'):
+    with pytest.raises(BridgeError, match='image_decode_timeout'):
         decode_image(io.BytesIO(wxgf()), material=None)
 
 
 def test_wxgf_rejects_raster_over_budget():
     from tests.support.images import wxgf
     from wechat_bridge.attachments.images import decode_image
-    with pytest.raises(BridgeError, match='unsupported_image_format'):
+    with pytest.raises(BridgeError, match='decoded_image_too_large'):
         decode_image(io.BytesIO(wxgf()), material=None, max_bytes=64 * 64 * 4 - 1)
 
 
-def test_wxgf_preserves_the_full_even_raster_for_an_odd_canvas():
+def test_wxgf_removes_padding_for_an_odd_canvas():
     from tests.support.images import wxgf
     from wechat_bridge.attachments.images import decode_image
     raw = wxgf()
-    image = decode_image(io.BytesIO(raw[:7] + struct.pack('>H', 63) + raw[9:]), material=None)
-    assert (image.width, image.height) == (64, 64)
+    from PIL import Image
+    image = decode_image(io.BytesIO(raw[:7] + struct.pack('>HH', 63, 63) + raw[11:]), material=None)
+    assert (image.width, image.height) == (63, 63)
+    with Image.open(io.BytesIO(image.data)) as png:
+        assert png.size == (63, 63)
 
 
 def test_wxgf_refuses_a_smaller_picture_than_the_declared_canvas():
@@ -136,3 +140,47 @@ def test_supported_static_wxgf_inside_synthetic_dat():
     from wechat_bridge.attachments.images import decode_image, ImageKeyMaterial
     image = decode_image(io.BytesIO(dat(wxgf())), material=ImageKeyMaterial(((b'0123456789abcdef', 77),)))
     assert (image.format, image.width, image.height) == ('PNG', 64, 64)
+
+
+def test_legacy_v1_never_sends_wxgf_to_the_native_decoder(monkeypatch):
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import images
+    monkeypatch.setattr(images, 'static_png', lambda *args: pytest.fail('unexpected native decode'))
+    encoded = dat(wxgf(), key=b'cfcd208495d565ef', variant=b'V1')
+    for material in (None, images.ImageKeyMaterial(((bytes(16), 77), (bytes(16), 88)))):
+        with pytest.raises(BridgeError, match='unsupported_image_format'):
+            images.decode_image(io.BytesIO(encoded), material=material)
+
+
+@pytest.mark.parametrize('status,code', [(-signal.SIGALRM, 'image_decode_timeout'),
+                                        (71, 'content_too_large'), (1, 'unsupported_image_format'),
+                                        (None, 'attachment_read_failed')])
+def test_wxgf_worker_errors_are_preserved_for_dat(monkeypatch, status, code):
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import wxgf as decoder
+    from wechat_bridge.attachments.images import decode_image, ImageKeyMaterial
+
+    def fail(command, **kwargs):
+        if status is None:
+            raise FileNotFoundError()
+        raise decoder.subprocess.CalledProcessError(status, command)
+
+    monkeypatch.setattr(decoder.subprocess, 'run', fail)
+    with pytest.raises(BridgeError, match=code):
+        decode_image(io.BytesIO(dat(wxgf())), material=ImageKeyMaterial(((b'0123456789abcdef', 77),)))
+
+
+def test_wxgf_preserves_top_left_pixels_when_dropping_padding(monkeypatch):
+    from PIL import Image
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import images
+    raster = Image.new('RGB', (4, 4), 'black')
+    raster.putpixel((0, 0), (255, 0, 0))
+    raster.putpixel((2, 2), (0, 255, 0))
+    output = io.BytesIO()
+    raster.save(output, 'PNG')
+    monkeypatch.setattr(images, 'static_png', lambda *args: output.getvalue())
+    raw = wxgf()
+    image = images.decode_image(io.BytesIO(raw[:7] + struct.pack('>HH', 3, 3) + raw[11:]), material=None)
+    with Image.open(io.BytesIO(image.data)) as png:
+        assert png.tobytes() == raster.crop((0, 0, 3, 3)).tobytes()

@@ -78,7 +78,7 @@ people ask about most:
 | --- | --- | --- |
 | `invalid_cursor` | The cursor was altered, you changed a filter or `limit` between pages, or the cursor came from an earlier version. | Start again without a cursor and keep the filters fixed while paging. |
 | `invalid_arguments`, `invalid_filter` | An unknown argument, or a `kind`, `type`, `representation` or `availability` outside the allowed values. | Check the argument table in [mcp.md](mcp.md#tools). |
-| `content_too_large` | A reply or attachment passed a size bound (8 MiB attachment maximum). | Lower `max_bytes`, or accept that the bridge has no chunked transfer. |
+| `content_too_large` | A reply or attachment passed a size bound (8 MiB attachment maximum). | For an attachment, raise `max_bytes` to 8388608. For larger images, see [attachment delivery](mcp.md#attachment-delivery). |
 | `internal_error` | An unexpected failure. The bridge hides the cause so no private path or text leaks. | Run `doctor` and ask for `status`, then retry once. Report it with the command you ran, and no message content. |
 | The assistant lists no `wechat_bridge` tools | The client has not loaded the server, or the path moved. | Run `claude mcp list` or `codex mcp list`, check the path to `.venv/bin/wechat-bridge`, and start a new session. |
 
@@ -90,7 +90,7 @@ people ask about most:
 | Search returns no results | Matching is a literal substring, after Unicode normalization and case folding. It is not fuzzy or semantic. The query is at most 256 characters. System messages are not in WeChat's text index, so they are never found. | Try a shorter word. Check the filters (`conversation_id`, `start`, `end`, `type`). Check `text_index_status` and `coverage` in `status`. |
 | Later pages show messages newer than the first page, or a `sort=recent` conversation is missing from later pages | Paging reads live data with no pinned snapshot. Rows written after the first page can appear in later pages, and a conversation that gets new messages moves ahead of the pages already read. | Expected. Start again without a cursor for a fresh ordering. |
 | A message you saw on your phone is absent | Messages that never synced to this Mac do not exist locally. `complete_phone_history` is always `false`. | Nothing to fix. The bridge reports what the Mac holds. |
-| An original has no decoded image | It may be unavailable locally, animated or in an unsupported format. A missing Swift toolchain or a decoder timeout also prevents WXGF conversion. | Check `availability` and `diagnostic_code`, then try the [other image copies](mcp.md#attachment-delivery). |
+| An original has no decoded image | It may be unavailable locally, animated or in an unsupported format. A missing Swift toolchain or a decoder timeout (`image_decode_timeout`) also prevents WXGF conversion. | Check `availability` and `diagnostic_code`, then try the [other image copies](mcp.md#attachment-delivery). |
 | WeChat updated and nothing works | The new build may have changed the database layout. | Run `inspect-schema`. If it reports `unsupported_schema`, the adapter needs new mappings. |
 
 ## What not to do

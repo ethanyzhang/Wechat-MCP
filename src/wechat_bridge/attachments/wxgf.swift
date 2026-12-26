@@ -1,8 +1,11 @@
 // One validated HEVC still in, full-size sRGB PNG out. No media files on disk.
 import CoreImage
+import Darwin
 import Foundation
 import VideoToolbox
 
+// Start the native decode timer after Swift has loaded its modules.
+alarm(10)
 let input = FileHandle.standardInput.readDataToEndOfFile()
 var offset = 0
 func unit() -> Data {
@@ -18,8 +21,8 @@ func decode() throws {
     let format = try CMVideoFormatDescription(hevcParameterSets: [unit(), unit(), unit()])
     let dimensions = format.dimensions
     let width = Int(dimensions.width), height = Int(dimensions.height)
-    guard let budget = Int(CommandLine.arguments[1]), width > 0, height > 0,
-          width * height <= budget / 4 else { exit(1) }
+    guard let budget = Int(CommandLine.arguments[1]), width > 0, height > 0 else { exit(1) }
+    guard width * height <= budget / 4 else { exit(70) }
 
     let sample = input[offset...]
     let block = try CMBlockBuffer(length: sample.count)
@@ -41,7 +44,8 @@ func decode() throws {
     guard status == noErr, let result, CVPixelBufferGetWidth(result) == width,
           CVPixelBufferGetHeight(result) == height, let space = CGColorSpace(name: CGColorSpace.sRGB),
           let png = CIContext().pngRepresentation(of: CIImage(cvPixelBuffer: result), format: .RGBA8,
-                                                  colorSpace: space), png.count <= budget else { exit(1) }
+                                                  colorSpace: space) else { exit(1) }
+    guard png.count <= budget else { exit(71) }
     FileHandle.standardOutput.write(png)
 }
 

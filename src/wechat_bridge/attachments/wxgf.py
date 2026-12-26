@@ -1,6 +1,7 @@
 """Decode only a single self-contained HEVC still from a WXGF image."""
 from pathlib import Path
 import re
+import signal
 import subprocess
 
 from ..core.errors import BridgeError
@@ -41,9 +42,16 @@ def static_png(raw: bytes, max_bytes: int) -> bytes:
     try:
         output = subprocess.run(['/usr/bin/swift', str(Path(__file__).with_suffix('.swift')), str(max_bytes)],
                                 input=sample, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                timeout=10, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
-        raise BridgeError('unsupported_image_format') from None
+                                timeout=310, check=True).stdout
+    except subprocess.TimeoutExpired:
+        raise BridgeError('image_decode_timeout') from None
+    except subprocess.CalledProcessError as error:
+        # wxgf.swift starts its own ten-second timer after cold toolchain startup.
+        code = {70: 'decoded_image_too_large', 71: 'content_too_large',
+                -signal.SIGALRM: 'image_decode_timeout'}.get(error.returncode, 'unsupported_image_format')
+        raise BridgeError(code) from None
+    except OSError:
+        raise BridgeError('attachment_read_failed') from None
     if len(output) > max_bytes:
         raise BridgeError('content_too_large')
     if not output.startswith(b'\x89PNG\r\n\x1a\n'):

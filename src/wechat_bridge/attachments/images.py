@@ -18,6 +18,7 @@ from ..core.validate import require_int_range
 from .wxgf import static_png
 
 DECODER_VERSION = "static-image-v1"
+WXGF_DECODER_VERSION = "wxgf-hevc-v1"
 MAX_IMAGE_BYTES = 52428800
 MAX_PIXELS = 40000000
 
@@ -112,7 +113,7 @@ def _validate(raw: bytes, *, max_bytes=MAX_IMAGE_BYTES) -> DecodedImage:
         png = static_png(raw, max_bytes)
         canvas = struct.unpack_from(">HH", raw, 7)
         raw = png
-        version = "wxgf-hevc-v1"
+        version = WXGF_DECODER_VERSION
     if raw.startswith(b"GIF8"):
         raise BridgeError("unsupported_image_format")
     try:
@@ -141,6 +142,13 @@ def _validate(raw: bytes, *, max_bytes=MAX_IMAGE_BYTES) -> DecodedImage:
                 image.verify()
             with Image.open(io.BytesIO(raw)) as image:
                 image.load()
+                if canvas is not None and image.size != canvas:
+                    # HEVC padding is outside the right and bottom canvas edges.
+                    output = io.BytesIO()
+                    image.crop((0, 0, *canvas)).save(output, 'PNG')
+                    if output.tell() > max_bytes:
+                        raise BridgeError("content_too_large")
+                    raw, dimensions = output.getvalue(), canvas
         return DecodedImage(raw, kind, *dimensions, version)
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombWarning, Image.DecompressionBombError):
         raise BridgeError("malformed_image") from None
@@ -200,11 +208,15 @@ def decode_image(source, *, material: ImageKeyMaterial | None, max_bytes: int = 
                 raise BridgeError("image_decode_timeout")
             try:
                 raw = _decrypt_dat(data, key, xor, parts)
+                # V1's legacy validation is specific to PNG and JPEG tails.
+                if data[2:4] == b"V1" and raw.startswith(b"wxgf"):
+                    raise BridgeError("unsupported_image_format")
                 return _validate(raw, max_bytes=max_bytes)
             except ValueError:
                 continue
             except BridgeError as error:
-                if error.code in ("unsupported_image_format", "content_too_large", "image_dimensions_limit", "decoded_image_too_large"):
+                if error.code in ("unsupported_image_format", "content_too_large", "image_dimensions_limit",
+                                  "decoded_image_too_large", "image_decode_timeout", "attachment_read_failed"):
                     raise
         raise BridgeError("image_key_mismatch")
     if data:
