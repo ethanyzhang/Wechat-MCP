@@ -38,7 +38,7 @@ invariant; read it before editing the module.
 | `source/` | Lowest layer above `core/`. Inventory DB identities without decrypting; hold exact per-database keys; run read-only, query-only, authorizer-restricted, deadline-bounded SQLCipher transactions. Never merges WAL pages manually. | `discovery`, `keys`, `native` (ctypes bindings), `reader` |
 | `adapters/` | Interpret source rows for any build whose schema matches. Bounded schema observation and identifier whitelisting; decode messages, replies, protobuf wire data; derive stable opaque IDs from a private persisted identity secret. Owns every SQL statement against WeChat, including keyset reads of message tables without decoding (`message_keys`, `local_ids`) and the optional `sns/sns.db`, `message/message_fts.db` and on-demand `message/media_N.db` voice shards, each bound only when its key is verified and its schema matches. Unmapped/malformed records keep their source identity and are reported, never dropped. | `wechat_4_1`, `schema`, `messages`, `replies`, `moments`, `identity`, `wire`, `models` |
 | `search/` | The live query layer. Each call opens a fresh adapter, merges per-table keysets in one total order, and decodes only the rows its page needs. In-memory caches, keyed by the stat signature of the databases they come from, map opaque IDs back to source rows. Search reads the content tables of WeChat's own text index and matches NFKC/casefolded literal substrings in Python. Authenticated opaque cursors are bound to method, filters and limit. Writes nothing to disk. | `repository`, `cursor`, `tokenize` |
-| `attachments/` | Exact resource/hardlink joins on tested layouts; no-follow descriptor reads pinned beneath the account's media roots with size/digest/streaming SHA-256 checks; static image and in-memory SILK decoding, and local speech recognition. Media key material is separate from database keys. | `mapping`, `resolver`, `images`, `voice`, `transcription`, `models` |
+| `attachments/` | Exact resource/hardlink joins on tested layouts; no-follow descriptor reads pinned beneath the account's media roots with size/digest/streaming SHA-256 checks; static image and in-memory SILK decoding, and local speech recognition. Media key material is separate from database keys. | `mapping`, `resolver`, `images`, `wxgf`, `voice`, `transcription`, `models` |
 | `mcp/` | `service` is the protocol-independent application service shared by both frontends; `server` exposes fifteen typed read-only tools over stdio (stdout is protocol only). See [mcp.md](mcp.md). | `service`, `server` |
 | `send/` | Explicit text-only sending, registered as MCP `send_message` only by `serve --enable-send` and always available as CLI `send-message`. Drives the open WeChat app through a compiled Accessibility helper, with a send log and throttle outside the state directory. See [mcp.md](mcp.md#sending-explicit-mcp-is-opt-in). | `tool`, `sender`, `driver`, `macos`, `log` |
 | `setup/` | One-time key capture, never called by retrieval. Expiring plan → ad-hoc-signed *copy* of WeChat under Apple LLDB → page-authenticated, natively verified keys → idempotent recovery. See [setup.md](setup.md). | `prepare`, `capture`, `lldb_capture`, `recovery`, `lock`, `system` |
@@ -181,9 +181,11 @@ holder leaves no stale lock.
   tokenizer exists only inside WeChat; only the plain `_content` tables are
   read.
 - **Attachments:** files ≤ 200 MiB; images ≤ 50 MiB encoded/decoded and ≤ 40 M
-  pixels. Static JPEG/PNG/WebP, legacy XOR and verified V1/V2 DAT decode;
-  animated, WXGF and HEVC are unsupported. A thumbnail never stands in for an
-  original, and a first frame is never labeled an original. Media key material
+  pixels. For [static WXGF](compatibility.md#static-wxgf), a Swift child
+  process runs VideoToolbox and Core Image through pipes with a ten-second
+  timeout. It checks the coded pixel budget before decoding. Pillow validates
+  the resulting PNG. A thumbnail never stands in for an original, and a first
+  frame is never labeled an original. Media key material
   is derived only from documented app-data locations or an owner-only
   `image-material.json` in private state; no debugger runs during reads, and
   database keys are never used as media keys.

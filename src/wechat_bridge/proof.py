@@ -159,7 +159,7 @@ def _valid_expected(name, expected):
     return digest("source_sha256") and type(expected["size"]) is int and expected["size"] >= 0
 
 
-def _check_sample(adapter, name, sample):
+def _check_sample(adapter, name, sample, versions):
     expected = sample.get("expected", {})
     if not isinstance(expected, dict) or any(key not in expected for key in REQUIRED[name]):
         return ProofCheck("blocked", ("expected_values_missing",))
@@ -216,6 +216,7 @@ def _check_sample(adapter, name, sample):
                 if name == "original_image":
                     if refs[0].kind != "image" or result.decoded is None:
                         return ProofCheck("failed", ("selected_attachment_kind_mismatch",), evidence)
+                    versions["decoder"] = result.decoded.decoder_version
                     observed = {"decoded_sha256": result.decoded_sha256, "width": result.decoded.width, "height": result.decoded.height}
                 else:
                     if refs[0].kind != "file":
@@ -259,7 +260,7 @@ def run_proof(config, selection: ProofSelection) -> ProofReport:
         for name in SAMPLES:
             sample = selection.samples.get(name)
             try:
-                checks[name] = _check_sample(adapter, name, sample) if isinstance(sample, dict) else ProofCheck("blocked", ("selected_sample_missing",))
+                checks[name] = _check_sample(adapter, name, sample, versions) if isinstance(sample, dict) else ProofCheck("blocked", ("selected_sample_missing",))
             except BridgeError as error:
                 failed = error.code in ("selected_identity_conflicting", "attachment_identity_mismatch")
                 checks[name] = ProofCheck("failed" if failed else "blocked", (error.code,))

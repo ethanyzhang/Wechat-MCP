@@ -183,3 +183,42 @@ def test_resource_failures_keep_safe_codes_without_traceback_or_private_path(tmp
         assert private_path not in caplog.text
         assert 'Traceback' not in caplog.text
     asyncio.run(scenario())
+
+
+def test_static_wxgf_delivers_full_size_original_and_separate_source(tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    from tests.support.encrypted import Engine
+    from tests.support.images import wxgf
+    from wechat_bridge.mcp.server import create_server
+
+    case, _ = service_case(tmp_path)
+    raw = wxgf() + b'synthetic trailer'
+    case.image_path.write_bytes(raw)
+    with Engine(case.config.account_root / 'db_storage/message/message_resource.db') as writer:
+        writer.run(f'UPDATE MessageResourceDetail SET size={len(raw)} WHERE resource_id=3')
+
+    async def scenario():
+        async with Client(create_server(case.config, adapter_factory=factory)) as client:
+            items = (await client.call_tool('list_attachments', {'kind': 'image'})).structured_content['items']
+            aid = items[0]['attachment_id']
+            result = await client.call_tool('get_attachment', {'attachment_id': aid, 'representation': 'decoded'})
+            meta = result.structured_content
+            assert meta['decoded_available'] and meta['representation'] == 'original'
+            assert meta['content_representation'] == 'decoded' and meta['decoder_version'] == 'wxgf-hevc-v1'
+            assert (meta['width'], meta['height']) == (64, 64)
+            image = next(block for block in result.content if block.type == 'image')
+            with Image.open(BytesIO(base64.b64decode(image.data))) as decoded:
+                assert decoded.size == (64, 64)
+                r, g, b = decoded.convert('RGB').getpixel((32, 32))
+                assert r > 230 and max(g, b) < 25
+            source = await client.call_tool('get_attachment', {'attachment_id': aid, 'representation': 'source'})
+            file = next(block for block in source.content if block.type == 'resource')
+            assert base64.b64decode(file.resource.blob) == raw
+    asyncio.run(scenario())
+
+    # Changing the source must still fail the synthetic proof's old expectation.
+    from wechat_bridge.proof import run_proof
+    report = run_proof(case.config, case.selection)
+    assert report.versions['decoder'] == 'wxgf-hevc-v1'
+    assert report.checks['original_image'].status == 'failed'

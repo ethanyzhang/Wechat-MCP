@@ -8,6 +8,8 @@ to follow [Semantic Versioning](https://semver.org/) once it reaches 1.0.
 
 ### Added
 
+- Decode supported single-picture WXGF images at full resolution as PNG through
+  `get_attachment` and `get-attachment`.
 - List WeChat voice messages with the voice filter and retrieve a local SILK clip as WAV with
   `get-voice` (CLI) or `get_voice` (MCP). Decoding runs in memory on request.
 - Transcribe a Chinese voice message locally with `transcribe_voice` or `transcribe-voice` and the Whisper model verified or downloaded during installation.

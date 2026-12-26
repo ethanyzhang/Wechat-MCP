@@ -210,9 +210,16 @@ implemented.
 - `auto` decodes images and returns files as source bytes.
 - Supported decoded images arrive as MCP image content. Files and explicitly
   requested source bytes arrive as embedded binary resources.
-- The server preserves original/hd/thumbnail and source/decoded labels. A client
-  can fetch an unsupported original (for example WXGF) as labeled source bytes
-  and nothing else.
+- To read the highest quality available, list the message's image attachments
+  and try `hd` first, then `original`, using each attachment's own ID with
+  `representation="decoded"`. A `thumbnail` is a separate preview. Check
+  `representation`, `width` and `height` on the response.
+- [Supported WXGF stills](compatibility.md#static-wxgf) arrive as full-size
+  sRGB PNG images with `decoder_version="wxgf-hevc-v1"`. If the PNG exceeds
+  the default limit, retry with `max_bytes=8388608`.
+- `representation="source"` returns the exact stored bytes, which may be a
+  DAT container. For a photo sent as an ordinary file, list `kind="file"`
+  and use that file's ID with `source` to retrieve it unchanged.
 - Resource URIs have the form
   `wechat-attachment://content/{attachment_id}/{representation}`, where
   `{representation}` is `auto`, `source` or `decoded` (the content form, not

@@ -47,9 +47,19 @@ setup capture. A future setup on this build needs its own revalidation.
 | Messages | Text, Zstandard text, image, file, reply; system notices (type `system`): plain text, recall notices (`revokemsg`), templates (`sysmsgtemplate`, filled from their member nicknames and plain links) and pats (拍一拍, appmsg type 62, WeChat's rendered line) | Other system notices (such as group pins and payment notices) stay unsupported with `unsupported_system_type`; a template that cannot be filled without guessing a name stays unsupported with `unsupported_system_template`; unknown types stay as unsupported records |
 | Replies | Local originals resolve, including across shards | Unresolved references stay explicit; quoted names are content, not identity |
 | Groups | Recorded membership and group nicknames | Groups without recorded membership report it as unsupported |
-| Images | Static JPEG/PNG/WebP, legacy XOR, verified V1/V2 DAT | Animated, WXGF, HEVC; never replaced by a first frame |
+| Images | Static JPEG/PNG/WebP, legacy XOR, verified V1/V2 DAT, [single-picture WXGF](#static-wxgf) | Animated images, other WXGF layouts and raw HEVC stay unsupported |
 | Files | Any type, retrieved with size/MD5/SHA-256 and mutation checks | No document text extraction |
 | Sources | `contact/contact.db`, `session/session.db`, `message/message_resource.db`, `hardlink/hardlink.db` and every `message/message_<n>.db` shard, each with its own key | Auxiliary KVDB unhandled; no atomic account-wide snapshot |
+
+### Static WXGF
+
+The decoder accepts one length-prefixed HEVC stream in a single-frame WXGF
+image, with one set of video, sequence and picture parameters, an optional
+prefix SEI and a single IDR slice. The PNG preserves the entire decoded raster,
+including any padding that rounds odd dimensions up to even numbers.
+Multiple frames, separate masks and
+unsupported layouts return `unsupported_image_format`. The bridge never
+substitutes a first frame. See [attachment delivery](mcp.md#attachment-delivery).
 
 ## Observations from live runs
 

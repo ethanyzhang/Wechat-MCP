@@ -41,7 +41,7 @@ def test_observed_v2_header_marker_one_is_supported():
     assert decode_image(io.BytesIO(encoded),material=ImageKeyMaterial(((b'0123456789abcdef',77),))).data==raw
 
 
-def test_animated_and_wxgf_formats_are_unsupported():
+def test_animated_gif_and_invalid_wxgf_are_unsupported():
     from wechat_bridge.attachments.images import decode_image
     from PIL import Image
     gif=io.BytesIO(); Image.new('RGB',(2,2)).save(gif,'GIF',save_all=True,append_images=[Image.new('RGB',(2,2),'red')])
@@ -75,3 +75,64 @@ def test_decoded_raster_budget_is_enforced_before_loading(mode,size):
     else:
         with pytest.raises(BridgeError,match='decoded_image_too_large'):
             decode_image(io.BytesIO(data.getvalue()),material=None)
+
+
+def test_wxgf_rejects_extra_frames_truncation_and_missing_parameter_sets_before_native_decode(monkeypatch):
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import wxgf as decoder
+    from wechat_bridge.attachments.images import decode_image
+    monkeypatch.setattr(decoder.subprocess, 'run', lambda *args, **kw: pytest.fail('unexpected native decode'))
+    raw = wxgf()
+    frame = raw[raw.index(b'\x00\x00\x01\x28'):]
+    start = raw.index(b'\x00\x00\x00\x01\x40')
+    two_frames = raw[:start - 4] + struct.pack('>I', len(raw) - start + len(frame)) + raw[start:] + frame
+    declared_animation = raw[:12] + b'\x01' + raw[13:]
+    alpha = raw[:16] + b'\x80' + raw[17:]
+    for malformed in (raw[:-1], raw + raw[17:], declared_animation, alpha, two_frames, raw.replace(b'\x40\x01', b'\x42\x01', 1),
+                      raw.replace(b'\x28\x01\xaf', b'\x28\x01\x2f')):
+        with pytest.raises(BridgeError, match='unsupported_image_format'):
+            decode_image(io.BytesIO(malformed), material=None)
+
+
+def test_wxgf_decode_timeout_fails_closed(monkeypatch):
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments import wxgf as decoder
+    from wechat_bridge.attachments.images import decode_image
+
+    def timeout(command, **kwargs):
+        assert kwargs['timeout'] == 10
+        raise decoder.subprocess.TimeoutExpired(command, kwargs['timeout'])
+
+    monkeypatch.setattr(decoder.subprocess, 'run', timeout)
+    with pytest.raises(BridgeError, match='unsupported_image_format'):
+        decode_image(io.BytesIO(wxgf()), material=None)
+
+
+def test_wxgf_rejects_raster_over_budget():
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments.images import decode_image
+    with pytest.raises(BridgeError, match='unsupported_image_format'):
+        decode_image(io.BytesIO(wxgf()), material=None, max_bytes=64 * 64 * 4 - 1)
+
+
+def test_wxgf_preserves_the_full_even_raster_for_an_odd_canvas():
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments.images import decode_image
+    raw = wxgf()
+    image = decode_image(io.BytesIO(raw[:7] + struct.pack('>H', 63) + raw[9:]), material=None)
+    assert (image.width, image.height) == (64, 64)
+
+
+def test_wxgf_refuses_a_smaller_picture_than_the_declared_canvas():
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments.images import decode_image
+    raw = wxgf()
+    with pytest.raises(BridgeError, match='unsupported_image_format'):
+        decode_image(io.BytesIO(raw[:7] + struct.pack('>H', 128) + raw[9:]), material=None)
+
+
+def test_supported_static_wxgf_inside_synthetic_dat():
+    from tests.support.images import wxgf
+    from wechat_bridge.attachments.images import decode_image, ImageKeyMaterial
+    image = decode_image(io.BytesIO(dat(wxgf())), material=ImageKeyMaterial(((b'0123456789abcdef', 77),)))
+    assert (image.format, image.width, image.height) == ('PNG', 64, 64)
